@@ -61,14 +61,21 @@ function attachLookPivot(root: Object3D): Object3D | null {
   return pivot;
 }
 
-export type AvatarProps = { agentId: AgentId };
+export type AvatarProps = {
+  agentId: AgentId;
+  /** Called once after this avatar's GLB has loaded and mounted. */
+  onLoaded?: (agentId: AgentId) => void;
+};
 
 /**
  * One panellist: GLB model, pose clips (crossfaded on store change), face presets, blinking,
  * amplitude lip-sync for the active speaker, and a subtle look toward the candidate.
  * Per-frame values are read with getState() inside useFrame (docs/CODING_STANDARDS.md §3).
  */
-export function Avatar({ agentId }: AvatarProps) {
+export function Avatar({ agentId, onLoaded }: AvatarProps) {
+  useEffect(() => {
+    onLoaded?.(agentId);
+  }, [agentId, onLoaded]);
   const seat = SEATS[agentId];
   const model = useGLTF(AVATAR_URLS[agentId]);
   const animations = useGLTF(AVATAR_URLS.animations).animations;

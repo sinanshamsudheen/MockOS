@@ -2,9 +2,9 @@
 
 import { PerformanceMonitor, useProgress } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
-import { Suspense, useState } from "react";
+import { Suspense, useCallback, useState } from "react";
 import { cn } from "@/lib/utils";
-import { AGENT_IDS } from "@/stores";
+import { AGENT_IDS, type AgentId } from "@/stores";
 import { Avatar } from "./Avatar";
 import { CameraRig } from "./CameraRig";
 import { colorOf } from "./colors";
@@ -26,10 +26,16 @@ export type BoardroomProps = {
  */
 export function Boardroom({ className, onReady }: BoardroomProps) {
   const [dpr, setDpr] = useState<[number, number]>(DPR_RANGE.full);
+  const [loaded, setLoaded] = useState<ReadonlySet<AgentId>>(() => new Set());
+  const markLoaded = useCallback(
+    (agent: AgentId) => setLoaded((prev) => (prev.has(agent) ? prev : new Set([...prev, agent]))),
+    [],
+  );
 
   return (
     <div
       data-testid="boardroom"
+      data-avatars-loaded={loaded.size}
       className={cn("relative h-full w-full overflow-hidden bg-canvas", className)}
     >
       <Canvas
@@ -49,7 +55,7 @@ export function Boardroom({ className, onReady }: BoardroomProps) {
         <Room />
         <Suspense fallback={null}>
           {AGENT_IDS.map((agent) => (
-            <Avatar key={agent} agentId={agent} />
+            <Avatar key={agent} agentId={agent} onLoaded={markLoaded} />
           ))}
           <SceneReady onReady={onReady} />
         </Suspense>

@@ -6,6 +6,7 @@ import { env } from "@/lib/env";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useNoticeStore, useRoomStore } from "@/stores";
 import { FakeTransport } from "./fake/FakeTransport";
+import { applyMicConstraints } from "./micConstraints";
 import { createReconnectController } from "./reconnect";
 import { routeBotOutput, routeServerMessage, routeUserInput } from "./routing";
 
@@ -103,6 +104,7 @@ export function createVoiceSession(sessionId: string, iceServers: RTCIceServer[]
           },
         };
     await client.connect(params);
+    await applyMicConstraints(client.tracks().local.audio);
   };
 
   const reconnect = createReconnectController({

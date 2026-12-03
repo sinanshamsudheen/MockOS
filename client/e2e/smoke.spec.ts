@@ -31,6 +31,10 @@ test("smoke: login → dashboard → Focus session → boardroom → end → rep
   await expect(captions).toContainText("Could I clarify the input constraints first?");
   // The live room is full-viewport: its controls must be reachable without scrolling.
   await expect(page.getByRole("button", { name: "End interview" })).toBeInViewport();
+  // Three avatars: all three GLB models loaded and mounted in the scene, each with its name plate.
+  await expect(page.getByTestId("boardroom")).toHaveAttribute("data-avatars-loaded", "3", {
+    timeout: 30_000,
+  });
   await expect(page.locator('[data-testid^="name-plate-"]')).toHaveCount(3);
 
   // Coding phase: RTVI code.open (~10 s into the script) opens the self-hosted Monaco editor.

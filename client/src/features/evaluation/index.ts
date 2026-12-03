@@ -3,7 +3,9 @@
 export { GhostScreen } from "./ghost/GhostScreen";
 export { GhostTimeline } from "./ghost/GhostTimeline";
 export { LiveMetricsSidebar } from "./metrics/LiveMetricsSidebar";
+export { loadSharedReport } from "./share/loadSharedReport";
 export { SharedReportScreen } from "./share/SharedReportScreen";
+export { type SharedReportResult, SharedReportView } from "./share/SharedReportView";
 export type { ReportSections } from "./types";
 export { AnnotatedTranscript } from "./xray/AnnotatedTranscript";
 export { CompetencyRadar } from "./xray/CompetencyRadar";

@@ -55,7 +55,7 @@ client.sendClientMessage("editor.focus", { focused: true });  // wire: data {t, 
 ```
 ICE candidates are PATCHed by the transport to the same offer URL (snake_case keys). Provider/audio: `PipecatClientProvider`, `PipecatClientAudio`, `usePipecatClientMediaTrack` from `@pipecat-ai/client-react`.
 
-- The mic check (`MicCheck`) requests the mic with `echoCancellation`, `noiseSuppression`, `autoGainControl` = true. In the room, `SmallWebRTCTransport` calls `getUserMedia({ audio: true })` and exposes no constraint option, so the browsers' defaults (all three on in Chromium/Firefox/Safari) apply — see OPEN_QUESTIONS OQ-F6.
+- The mic check (`MicCheck`) requests the mic with `echoCancellation`, `noiseSuppression`, `autoGainControl` = true. In the room, `SmallWebRTCTransport` calls `getUserMedia({ audio: true })` and exposes no constraint option, so after connect the client enforces the three constraints with `MediaStreamTrack.applyConstraints` (`features/voice/micConstraints.ts`).
 - **Mic check page** before the room: level meter, headphones recommendation, browser permission handling.
 - Reconnect: on disconnect, retry connect with a new offer to the same session for up to 30 s, showing a banner.
 
