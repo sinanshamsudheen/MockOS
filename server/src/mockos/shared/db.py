@@ -63,6 +63,8 @@ def create_engine(
         max_overflow=max_overflow,
         pool_pre_ping=True,
         connect_args=connect_args,
+        # Failed statements would otherwise echo bound values (transcript, code) into logs.
+        hide_parameters=True,
     )
 
 

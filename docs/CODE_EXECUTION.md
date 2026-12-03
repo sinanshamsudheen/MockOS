@@ -31,7 +31,7 @@ A seed loader validates and upserts problems. Reference solutions (`solutions/`)
 ## 3. Execution flow
 
 1. `POST /sessions/{id}/code/submit {language, source}` (source ≤ 64 KB).
-2. Validate session active + phase is CODING + rate limit (≤ 1 run/submit per 2 s per session).
+2. Validate session active + phase is CODING + rate limit (≤ 1 run/submit per 2 s per session; slowapi `RATE_LIMIT_CODE` per user across run and submit).
 3. Insert `code_submissions` (status `queued`), return quickly. Run and submit both require the CODING phase.
 4. Execute: one Piston `/api/v2/execute` call per test case, concurrency ≤ 4, using `httpx.AsyncClient` with tenacity retries on connection errors only (never retry on a timeout verdict).
 5. Aggregate per-test verdicts: `pass | wrong_answer | runtime_error | timeout | compile_error`.
@@ -53,7 +53,7 @@ COMPILE_OR_RUNTIME_ERRORS: none
 ```
 - Failing test **names** are shared with the agent; hidden inputs/outputs are **not** shared with the agent or the candidate.
 - `STUDENT_CLAIMED_COMPLEXITY` comes from the evaluator's extracted `claims` (AI_AGENTS.md §6.1).
-- `OBSERVED_SCALING` only when the problem has scale tests. Computed by fitting log(time) vs log(n) slope: < 1.3 → "linear-ish", 1.3–1.7 → "n log n-ish", > 1.7 → "quadratic or worse". Present as *observed*, never as proof. This is best-effort (timing noise) — run scale tests 3× and take the median.
+- `OBSERVED_SCALING` only when the problem has scale tests. Computed by fitting log(time) vs log(n) slope: < `CODE_SCALING_LINEAR_MAX` (1.3) → "linear-ish", up to `CODE_SCALING_NLOGN_MAX` (1.7) → "n log n-ish", above → "quadratic or worse". Present as *observed*, never as proof. This is best-effort (timing noise) — run scale tests 3× and take the median.
 
 Grounding requirement (FR-CODE-4): the Technical Lead's next turn must reference at least one failing test or the scaling observation. Checked by an eval (TESTING.md).
 

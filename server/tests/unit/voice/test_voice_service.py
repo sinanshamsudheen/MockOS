@@ -19,7 +19,14 @@ from mockos.modules.voice.application.ports import (
 from mockos.modules.voice.application.services import VoiceService
 from mockos.modules.voice.application.turn import TurnConfig
 from mockos.shared.errors import ConflictError, NotFoundError
-from mockos.shared.events import CodeEvaluated, NoticeRaised, PhaseChanged, SessionEnded, TurnScored
+from mockos.shared.events import (
+    CodeEvaluated,
+    NoticeRaised,
+    PhaseChanged,
+    SessionEnded,
+    SessionInterrupted,
+    TurnScored,
+)
 from mockos.shared.types import (
     EndReason,
     Phase,
@@ -48,6 +55,8 @@ SPEECH = SpeechConfig(
     spoken_max_words=60,
     llm_model="m",
     tts_model="t",
+    llm_retry_backoff_s=(0.2, 0.5, 1.2),
+    llm_retry_after_cap_s=60.0,
 )
 TURN = TurnConfig(host="turn.test", turn_port=3478, turns_port=5349, ttl_s=7200, secret="s3cret")
 
@@ -220,6 +229,17 @@ async def test_session_ended_stops_and_forgets_the_pipeline(h: Harness) -> None:
     )
     assert runtime.stopped
     assert h.service.active_pipelines() == 0
+
+
+async def test_interrupted_session_drops_pipeline_so_resume_can_attach(h: Harness) -> None:
+    """A reconnect-grace interruption must free the session for a resumed pipeline (no 409)."""
+    await h.start()
+    runtime = h.runtimes.runtimes[0]
+    await h.service.on_session_interrupted(SessionInterrupted(session_id=h.session))
+    assert runtime.stopped
+    assert h.service.active_pipelines() == 0
+    answer = await h.service.create_offer(h.owner, h.session, offer(pc_id=None))
+    assert answer.pc_id
 
 
 async def test_finished_pipeline_leaves_the_registry(h: Harness) -> None:

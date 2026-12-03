@@ -162,7 +162,7 @@ Details: [VOICE_PIPELINE.md](VOICE_PIPELINE.md).
 | Deepgram Flux connect fails | Pipecat service error / connect timeout 2 s | Retry once after 500 ms. If still failing: send `session.notice` (`stt_unavailable`), pause interview, offer retry or end-and-report. |
 | Deepgram drops mid-session | Socket close event | Auto-reconnect (≤ 3 tries; as built Pipecat's websocket backoff is 1/2/2 s, see VOICE_PIPELINE §11.1). Candidate sees "reconnecting…" banner. |
 | Cartesia timeout (> 2 s to first byte) | Pipecat TTS metrics/timeout | Retry once. If failing: send the agent text via RTVI `tts.fallback`; client speaks it with Web Speech API; banner "Using system voice — reduced quality". |
-| OpenAI 5xx / timeout | SDK error | Retry with backoff 200/500/1200 ms. Then `session.notice` (`llm_unavailable`), agent avatar shows "thinking", session pauses; auto-resume on success of a health probe. |
+| OpenAI 5xx / timeout | SDK error | Retry with backoff 200/500/1200 ms (`LLM_RETRY_BACKOFF_S`, Retry-After capped by `LLM_RETRY_AFTER_CAP_S`). Then `session.notice` (`llm_unavailable`), agent avatar shows "thinking", session pauses; auto-resume on success of a health probe. |
 | OpenAI 429 | SDK error | Same as above, honoring `Retry-After`. Log a cost/rate alert. |
 | Piston crash/timeout (> 10 s) | HTTP error/timeout | Return `execution_failed` to UI ("re-submit when ready"). Tech Lead continues verbally. Container auto-restarts (`restart: unless-stopped`). |
 | Postgres unavailable | Write-behind task error | Session continues (hot state is in memory). Writes queue in a bounded in-memory buffer (max 2,000 items) and retry every 5 s. If buffer overflows, drop oldest evaluator events first, never transcript. User notified at end if history incomplete. |

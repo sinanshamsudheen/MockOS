@@ -19,6 +19,7 @@ from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 from mockos.modules.voice.application.ports import SpeechConfig
 from mockos.modules.voice.providers.pipecat.frames import SilenceElapsedFrame
 from mockos.shared.clock import SessionClock
+from mockos.shared.tasks import fire_and_forget
 
 
 class SilenceTimer(FrameProcessor):
@@ -52,7 +53,7 @@ class SilenceTimer(FrameProcessor):
     def _start(self) -> None:
         self._cancel()
         self._since_ms = self._clock.now_ms()
-        self._task = asyncio.create_task(self._run())
+        self._task = fire_and_forget(self._run(), name="voice-silence-timer")
 
     def _cancel(self) -> None:
         if self._task is not None:

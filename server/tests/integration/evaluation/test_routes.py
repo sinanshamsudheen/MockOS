@@ -4,12 +4,15 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
+import jwt
+import pytest
 from sqlalchemy import text
 
 from mockos.modules.agents.application import public as agents_pub
+from mockos.modules.evaluation.api import router as evaluation_router
 from mockos.modules.evaluation.application.ports import SessionMeta
 from mockos.modules.evaluation.application.services import EvaluationService
 from mockos.modules.evaluation.domain.models import EvaluationTuning
@@ -20,8 +23,10 @@ from mockos.modules.evaluation.persistence.repositories import (
     SqlThoughtStore,
     SqlTurnScoreStore,
 )
+from mockos.shared.config import Settings
 from mockos.shared.db import SessionFactory
 from mockos.shared.events import EventBus
+from mockos.shared.ratelimit import limiter
 from mockos.shared.tasks import supervisor
 from mockos.shared.types import (
     AnswerColor,
@@ -353,3 +358,29 @@ async def test_share_view_is_unavailable_for_unknown_token(
     async with api_client_factory(_register(clean_db)) as client:
         response: httpx.Response = await client.get("/share/does-not-exist")
     assert response.status_code == 404
+
+
+async def test_share_views_are_rate_limited_per_client_ip_not_per_token(
+    api_client_factory: ClientFactory,
+    clean_db: SessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """SECURITY §3: share views are limited by client IP. A forged bearer `sub` must not
+    give each request its own bucket (the unverified claim is never trusted on this route)."""
+    tight = Settings(APP_ENV="test", RATE_LIMIT_SHARE_VIEWS="1/minute", _env_file=None)  # type: ignore[call-arg]
+    monkeypatch.setattr(evaluation_router, "get_settings", lambda: tight)
+    limiter.reset()
+    try:
+        async with api_client_factory(_register(clean_db)) as client:
+            limiter.enabled = True
+            statuses = []
+            for _ in range(2):
+                forged = jwt.encode({"sub": str(uuid4())}, "not-the-key", algorithm="HS256")
+                r = await client.get(
+                    "/share/unknown-token", headers={"Authorization": f"Bearer {forged}"}
+                )
+                statuses.append(r.status_code)
+    finally:
+        limiter.enabled = False
+        limiter.reset()
+    assert statuses == [404, 429]

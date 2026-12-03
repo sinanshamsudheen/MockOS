@@ -101,6 +101,8 @@ class SpeechConfig(_Dto):
     spoken_max_words: int
     llm_model: str
     tts_model: str
+    llm_retry_backoff_s: tuple[float, ...]
+    llm_retry_after_cap_s: float
 
 
 class SessionBinding(_Dto):

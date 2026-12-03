@@ -360,20 +360,20 @@ async def test_small_fluctuation_is_not_a_drop() -> None:
     assert [e for e in h.thoughts.entries if e.kind == "quality_drop"] == []
 
 
-async def test_record_thought_never_blocks_the_caller() -> None:
-    """FR-EVAL-3: recording a thought returns even while the store is still writing."""
+async def test_record_thought_propagates_store_failures_to_the_write_behind_queue() -> None:
+    """FR-EVAL-3: thought writes are awaited so the interview write-behind queue can retry them.
+
+    The audio path never waits on this call; the queue drains it in the background.
+    """
     h = Harness()
-    gate = asyncio.Event()
 
-    class _SlowThoughts(FakeThoughts):
+    class _FailingThoughts(FakeThoughts):
         async def add(self, entries: Sequence[ThoughtEntry]) -> None:
-            await gate.wait()
-            await super().add(entries)
+            raise ConnectionError("db down")
 
-    slow = _SlowThoughts()
-    h.service._thoughts = slow  # the store is injected at construction; swap for this test
-    await asyncio.wait_for(
-        h.service.record_thought(
+    h.service._thoughts = _FailingThoughts()  # the store is injected at construction
+    with pytest.raises(ConnectionError):
+        await h.service.record_thought(
             pub.ThoughtRecord(
                 session_id=h.session_id,
                 t_ms=1,
@@ -382,13 +382,7 @@ async def test_record_thought_never_blocks_the_caller() -> None:
                 trigger="t",
                 internal_reasoning="r",
             )
-        ),
-        timeout=0.5,
-    )
-    assert slow.entries == []  # still pending: the caller was not held up
-    gate.set()
-    await _settle()
-    assert len(slow.entries) == 1
+        )
 
 
 async def test_record_thought_persists_in_background() -> None:

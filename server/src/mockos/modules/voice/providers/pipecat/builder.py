@@ -205,6 +205,8 @@ class PipecatRuntimeFactory(SessionRuntimeFactory):
             downstream=late,
             loaded_agent=lambda: route_state.loaded_agent,
             now_ms=clock.now_ms,
+            backoff_s=speech.llm_retry_backoff_s,
+            retry_after_cap_s=speech.llm_retry_after_cap_s,
         )
         worker = PipelineWorker(
             pipeline,

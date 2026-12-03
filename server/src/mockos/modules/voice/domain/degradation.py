@@ -3,25 +3,30 @@ waiting and frame pushes; these functions only decide."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Literal
-
-#: Backoff between OpenAI retries after 5xx / timeout / 429 (seconds): 200, 500, 1200 ms.
-LLM_BACKOFF_S: tuple[float, ...] = (0.2, 0.5, 1.2)
-#: Upper bound on a server-requested Retry-After, so a hostile header cannot park the session.
-RETRY_AFTER_CAP_S = 60.0
 
 TtsAction = Literal["retry", "fallback"]
 
 
-def llm_retry_delay(attempt: int, *, retryable: bool, retry_after_s: float | None) -> float | None:
+def llm_retry_delay(
+    attempt: int,
+    *,
+    retryable: bool,
+    retry_after_s: float | None,
+    backoff_s: Sequence[float],
+    retry_after_cap_s: float,
+) -> float | None:
     """Delay before retry number ``attempt`` (1-based count of failures so far), or ``None`` to
-    give up and report ``llm_unavailable``."""
-    if not retryable or not 1 <= attempt <= len(LLM_BACKOFF_S):
+    give up and report ``llm_unavailable``. ``backoff_s`` is the schedule (LLM_RETRY_BACKOFF_S);
+    ``retry_after_cap_s`` bounds a server-requested Retry-After so a hostile header cannot park
+    the session."""
+    if not retryable or not 1 <= attempt <= len(backoff_s):
         return None
-    base = LLM_BACKOFF_S[attempt - 1]
+    base = backoff_s[attempt - 1]
     if retry_after_s is None:
         return base
-    return max(base, min(retry_after_s, RETRY_AFTER_CAP_S))
+    return max(base, min(retry_after_s, retry_after_cap_s))
 
 
 def parse_retry_after(value: str | None) -> float | None:

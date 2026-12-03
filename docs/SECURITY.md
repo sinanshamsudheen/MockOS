@@ -4,7 +4,7 @@ Threat model in one line: **untrusted candidates send us voice, code, resumes an
 
 ## 1. Authentication & authorization
 
-- **Supabase Auth** (Google OAuth + email magic link). Enable asymmetric JWT signing keys in Supabase; the backend verifies access tokens with **PyJWT + PyJWKClient** against `https://<project>.supabase.co/auth/v1/.well-known/jwks.json` (cached). Check `aud = "authenticated"`, `iss`, `exp`. ⚠ VERIFY JWKS path and claims for your project.
+- **Supabase Auth** (Google OAuth + email magic link). Enable asymmetric JWT signing keys in Supabase; the backend verifies access tokens with **PyJWT + PyJWKClient** against `https://<project>.supabase.co/auth/v1/.well-known/jwks.json` (cached). Check `aud = "authenticated"`, `iss`, `exp`. Without a configured issuer the verifier is not registered, so authenticated routes return 503 (fail closed). ⚠ VERIFY JWKS path and claims for your project.
 - `shared/auth.py` exposes `current_user` (required) and `admin_user` (requires `profiles.is_admin`).
 - **Every resource access checks ownership** in the application layer (`session.user_id == current_user.id`), not only in the route. Tests MUST cover "user B cannot read user A's session/report/transcript" for each endpoint.
 - WebRTC offer endpoint is authenticated and bound to the session owner. TURN credentials are per-session and expire (2 h).

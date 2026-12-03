@@ -98,6 +98,7 @@ from mockos.shared.config import Settings
 from mockos.shared.db import SessionFactory, create_engine, create_session_factory
 from mockos.shared.di import ServiceRegistry
 from mockos.shared.events import (
+    AccountDeleted,
     CodeEvaluated,
     CodeProblemOpened,
     EventBus,
@@ -106,6 +107,7 @@ from mockos.shared.events import (
     ReportReady,
     SessionEnded,
     SessionEnding,
+    SessionInterrupted,
     TurnScored,
 )
 
@@ -334,6 +336,8 @@ def _build_code_exec(c: Container, sf: SessionFactory, interview: LateInterview)
             concurrency=s.CODE_CONCURRENCY,
             scale_repeats=s.CODE_SCALE_REPEATS,
             run_timeout_ms=s.PISTON_RUN_TIMEOUT_MS,
+            linear_max_slope=s.CODE_SCALING_LINEAR_MAX,
+            nlogn_max_slope=s.CODE_SCALING_NLOGN_MAX,
         ),
     )
     c.registry.register(CodeExecService, code_exec)
@@ -383,6 +387,7 @@ def _build_interview(
     c.bus.subscribe(CodeEvaluated, interview.handle_code_evaluated)
     c.bus.subscribe(TurnScored, interview.handle_turn_scored)
     c.bus.subscribe(ReportReady, interview.handle_report_ready)
+    c.bus.subscribe(AccountDeleted, interview.handle_account_deleted)
 
     async def start() -> None:
         interview.start()
@@ -443,6 +448,8 @@ def _wire_voice(c: Container, interview: InterviewFacade, agents: AgentsFacade) 
             spoken_max_words=s.SPOKEN_MAX_WORDS,
             llm_model=s.LLM_MODEL_SPOKEN,
             tts_model=s.CARTESIA_MODEL,
+            llm_retry_backoff_s=tuple(s.LLM_RETRY_BACKOFF_S),
+            llm_retry_after_cap_s=s.LLM_RETRY_AFTER_CAP_S,
         ),
         turn=TurnConfig(
             host=s.TURN_HOST,
@@ -461,6 +468,7 @@ def _wire_voice(c: Container, interview: InterviewFacade, agents: AgentsFacade) 
     c.bus.subscribe(NoticeRaised, voice.on_notice_raised)
     c.bus.subscribe(SessionEnding, voice.on_session_ending)
     c.bus.subscribe(SessionEnded, voice.on_session_ended)
+    c.bus.subscribe(SessionInterrupted, voice.on_session_interrupted)
     c.shutdown_hooks.append(voice.close)
     return voice
 
@@ -473,13 +481,17 @@ async def build_container(settings: Settings) -> Container:
     container = Container(settings=settings, registry=ServiceRegistry(), bus=EventBus())
 
     jwks_url = settings.jwks_url
-    if jwks_url:
+    issuer = settings.jwt_issuer
+    if jwks_url and issuer is None:
+        # Fail closed: without an issuer the iss claim would go unchecked, so auth stays off (503).
+        logger.warning("JWT issuer not configured: bearer authentication is disabled")
+    elif jwks_url and issuer is not None:
         container.registry.register(
             TokenVerifier,  # type: ignore[type-abstract]
             JwtVerifier(
                 jwks_url,
                 audience=settings.JWT_AUDIENCE,
-                issuer=settings.jwt_issuer,
+                issuer=issuer,
                 algorithms=settings.JWT_ALGORITHMS,
                 cache_ttl_s=settings.JWKS_CACHE_TTL_S,
             ),

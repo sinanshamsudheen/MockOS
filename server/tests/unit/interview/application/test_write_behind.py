@@ -4,6 +4,7 @@ import asyncio
 from datetime import UTC, datetime
 from uuid import uuid4
 
+from mockos.modules.evaluation.application.public import ThoughtKindDto, ThoughtRecord
 from mockos.modules.interview.application.ports import (
     CheckpointRecord,
     SessionRecord,
@@ -18,6 +19,7 @@ from mockos.shared.types import (
     SessionId,
     SessionStatus,
     Speaker,
+    ThoughtAgent,
     UserId,
 )
 
@@ -33,8 +35,11 @@ class RecordingPersister:
     def __init__(self) -> None:
         self.saved: list[str] = []
         self.fail = False
+        self.fail_for: set[SessionId] = set()  # e.g. a session row deleted under the writer
 
     async def save_transcript(self, session_id: SessionId, rows: list[TranscriptRow]) -> None:
+        if session_id in self.fail_for:
+            raise ConnectionError("foreign key violation")
         self._check()
         self.saved.append(f"transcript:{len(rows)}")
 
@@ -45,6 +50,10 @@ class RecordingPersister:
     async def save_session(self, record: SessionRecord) -> None:
         self._check()
         self.saved.append(f"session:{record.status.value}")
+
+    async def save_thought(self, record: ThoughtRecord) -> None:
+        self._check()
+        self.saved.append(f"thought:{record.kind}")
 
     def _check(self) -> None:
         if self.fail:
@@ -222,3 +231,73 @@ async def test_each_new_outage_publishes_a_new_notice() -> None:
     await queue.flush_once()
     await _settle()
     assert len(notices) == 2
+
+
+async def test_failing_session_head_blocks_other_sessions_until_discarded() -> None:
+    """Account deletion: a deleted session's queued rows must not stall every later write."""
+    queue, persister, _ = _queue()
+    gone, live = SessionId(uuid4()), SessionId(uuid4())
+    persister.fail_for = {gone}
+    queue.enqueue_transcript(gone, _row(0))
+    queue.enqueue_transcript(live, _row(0))
+    assert await queue.flush_once() is False
+    assert persister.saved == []  # head-of-line: the live session is stuck behind the failing one
+
+    queue.discard_session(gone)
+    assert await queue.flush_once() is True
+    assert persister.saved == ["transcript:1"]
+    assert queue.pending == 0
+
+
+async def test_discarded_session_is_dropped_even_after_its_in_flight_write_fails() -> None:
+    queue, persister, _ = _queue()
+    gone = SessionId(uuid4())
+    persister.fail_for = {gone}
+    queue.enqueue_transcript(gone, _row(0))
+
+    async def fail_then_discard(session_id: SessionId, rows: list[TranscriptRow]) -> None:
+        queue.discard_session(gone)
+        raise ConnectionError("foreign key violation")
+
+    persister.save_transcript = fail_then_discard  # type: ignore[method-assign]
+    assert await queue.flush_once() is True
+    assert queue.pending == 0
+
+
+def _thought(session: SessionId, kind: ThoughtKindDto) -> ThoughtRecord:
+    return ThoughtRecord(
+        session_id=session,
+        t_ms=0,
+        agent=ThoughtAgent.HR,
+        kind=kind,
+        trigger="t",
+        internal_reasoning="r",
+    )
+
+
+async def test_thoughts_are_evicted_before_transcript_and_checkpoints() -> None:
+    """ARCHITECTURE §6: on overflow the oldest evaluator events go first; transcript never."""
+    queue, _persister, _ = _queue(max_items=2)
+    sid = SessionId(uuid4())
+    queue.enqueue_transcript(sid, _row(0))
+    queue.enqueue_thought(_thought(sid, "route"))
+    queue.enqueue_checkpoint(_checkpoint(sid, 1))  # full: the oldest thought is dropped
+    assert queue.pending_for(sid, "thought") == []
+    assert len(queue.pending_for(sid, "transcript")) == 1
+    assert len(queue.pending_for(sid, "checkpoint")) == 1
+    assert queue.incomplete(sid)
+
+
+async def test_enqueue_thought_never_waits_on_a_blocked_store() -> None:
+    """FR-EVAL-3: the audio path only enqueues; a slow store blocks the drain, not the caller."""
+    queue, persister, _ = _queue()
+    gate = asyncio.Event()
+
+    async def blocked(record: ThoughtRecord) -> None:
+        await gate.wait()
+
+    persister.save_thought = blocked  # type: ignore[method-assign]
+    sid = SessionId(uuid4())
+    queue.enqueue_thought(_thought(sid, "observation"))  # returns synchronously
+    assert queue.pending == 1
+    gate.set()

@@ -108,7 +108,10 @@ def _context(inputs: PromptInputs) -> str:
         lines.append("Candidate profile: none available.")
     if inputs.rag_snippets:
         lines.append("Retrieved questions for this phase (use at most one, adapt naturally):")
-        lines.extend(f"- {snippet}" for snippet in inputs.rag_snippets[:3])
+        # Retrieved questions can come from session or contribution data (candidate-written).
+        lines.extend(
+            f"- {wrap_data('contribution', snippet)}" for snippet in inputs.rag_snippets[:3]
+        )
     if inputs.code_result_block:
         # The block is produced by code_exec (docs/CODE_EXECUTION.md §4) and already carries
         # candidate-influenced names, so it is wrapped as data like everything else.
@@ -167,7 +170,7 @@ def render_turn_score_input(
     )
     if reference_notes:
         parts.append("Reference notes:")
-        parts.extend(f"- {note}" for note in reference_notes)
+        parts.extend(f"- {wrap_data('contribution', note)}" for note in reference_notes)
     parts.append("Candidate answer:")
     parts.append(wrap_data("candidate", answer_text))
     return "\n".join(parts)

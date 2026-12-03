@@ -31,7 +31,13 @@ class FakeDown:
 
 
 def _handler(down: FakeDown) -> DegradationHandler:
-    return DegradationHandler(downstream=down, loaded_agent=lambda: AgentId.HR, now_ms=lambda: 777)
+    return DegradationHandler(
+        downstream=down,
+        loaded_agent=lambda: AgentId.HR,
+        now_ms=lambda: 777,
+        backoff_s=(0.2, 0.5, 1.2),
+        retry_after_cap_s=60.0,
+    )
 
 
 def _status_error(status: int, headers: dict[str, str] | None = None) -> openai.APIStatusError:

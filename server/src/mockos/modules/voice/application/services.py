@@ -42,6 +42,7 @@ from mockos.shared.events import (
     PhaseChanged,
     SessionEnded,
     SessionEnding,
+    SessionInterrupted,
     TurnScored,
 )
 from mockos.shared.tasks import fire_and_forget
@@ -171,7 +172,14 @@ class VoiceService:
         await self._send(event.session_id, session_ending(event))
 
     async def on_session_ended(self, event: SessionEnded) -> None:
-        active = self._pipelines.remove(event.session_id)
+        await self._drop_pipeline(event.session_id)
+
+    async def on_session_interrupted(self, event: SessionInterrupted) -> None:
+        # Interrupted sessions can be resumed; the old pipeline must go so a new offer can attach.
+        await self._drop_pipeline(event.session_id)
+
+    async def _drop_pipeline(self, session_id: SessionId) -> None:
+        active = self._pipelines.remove(session_id)
         if active is not None:
             await active.runtime.stop()
             await self._signaling.release(active.pc_id)

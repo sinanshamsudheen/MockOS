@@ -104,7 +104,7 @@ class ExecutionPolicy(BaseModel):
     concurrency: int = 4
     scale_repeats: int = 3
     run_timeout_ms: int = 3000
-    # Not in Settings yet (see report): observed-scaling bucket boundaries.
+    # Observed-scaling bucket boundaries; bootstrap passes CODE_SCALING_* from Settings.
     linear_max_slope: float = 1.3
     nlogn_max_slope: float = 1.7
 

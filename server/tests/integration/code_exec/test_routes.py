@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from uuid import UUID
 
+from mockos.modules.code_exec.api import router as code_exec_router
 from mockos.modules.code_exec.application.seed_loader import load_problems
 from mockos.modules.code_exec.application.services import CodeExecService, ExecutionPolicy
 from mockos.modules.code_exec.domain.errors import SandboxUnavailableError
@@ -11,9 +12,11 @@ from mockos.modules.code_exec.persistence.repositories import (
     SqlProblemRepository,
     SqlSubmissionRepository,
 )
+from mockos.shared.config import Settings
 from mockos.shared.db import SessionFactory
 from mockos.shared.di import ServiceRegistry
 from mockos.shared.events import EventBus
+from mockos.shared.ratelimit import limiter
 from mockos.shared.types import Language, Phase, SessionId, SessionStatus, UserId
 
 from .conftest import SEEDS_ROOT, DbGate, insert_session
@@ -222,3 +225,34 @@ async def test_submission_id_is_uuid_string(
             headers=auth_headers(owner),
         )
     UUID(r.json()["submission_id"])
+
+
+async def test_run_and_submit_share_the_rate_limit_bucket(
+    api_client_factory, clean_db, make_user, auth_headers, monkeypatch
+) -> None:
+    """SECURITY.md §3: run/submit are limited by RATE_LIMIT_CODE (429 rate_limited).
+
+    The per-session interval is disabled here so only the slowapi limit can trigger.
+    """
+    owner = await make_user()
+    session_id, _, register = await _setup(clean_db, owner)
+    tight = Settings(APP_ENV="test", RATE_LIMIT_CODE="1/minute", _env_file=None)  # type: ignore[call-arg]
+    monkeypatch.setattr(code_exec_router, "get_settings", lambda: tight)
+    body = {"language": "python", "source": "x"}
+    limiter.reset()
+    try:
+        async with api_client_factory(register) as client:
+            limiter.enabled = True
+            headers = auth_headers(owner)
+            first = await client.post(
+                f"/sessions/{session_id}/code/run", json=body, headers=headers
+            )
+            second = await client.post(
+                f"/sessions/{session_id}/code/submit", json=body, headers=headers
+            )
+    finally:
+        limiter.enabled = False
+        limiter.reset()
+    assert first.status_code == 200
+    assert second.status_code == 429
+    assert second.json()["code"] == "rate_limited"

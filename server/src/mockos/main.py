@@ -142,7 +142,8 @@ def create_app(
         )
         logfire.instrument_fastapi(app)
         logfire.instrument_httpx()
-        logfire.instrument_pydantic_ai()
+        # Prompts carry candidate speech, resume and code: never export their content.
+        logfire.instrument_pydantic_ai(include_content=False)
     return app
 
 

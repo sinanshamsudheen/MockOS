@@ -120,7 +120,7 @@ When a module needs data or an action from a module it may **not** import, it de
 | `identity.application.ports.ResumeParser` | `agents.public.AgentsFacade.parse_resume` |
 | `shared.auth.AdminChecker` | `identity.public.IdentityFacade.is_admin` |
 
-Push-style flows use `shared.events` (events are defined in the shared kernel): `CodeEvaluated` (code_exec → interview + voice `code.result`), `CodeProblemOpened` (→ voice `code.open`), `TurnScored` (evaluation → interview + voice `metrics.update`), `PhaseChanged`, `NoticeRaised`, `SessionEnding`, `SessionEnded`, `ReportReady` (→ interview triggers corpus session ingestion).
+Push-style flows use `shared.events` (events are defined in the shared kernel): `CodeEvaluated` (code_exec → interview + voice `code.result`), `CodeProblemOpened` (→ voice `code.open`), `TurnScored` (evaluation → interview + voice `metrics.update`), `PhaseChanged`, `NoticeRaised`, `SessionEnding`, `SessionEnded`, `ReportReady` (→ interview triggers corpus session ingestion), `SessionInterrupted` (→ voice drops the pipeline so a resumed session can attach), `AccountDeleted` (→ interview ends the user's live session and drops its queued writes).
 
 ### 3.2 Allowed module dependency graph
 

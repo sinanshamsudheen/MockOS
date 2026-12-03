@@ -99,3 +99,18 @@ async def test_company_baseline_merges_over_generic() -> None:
     assert amazon["cultural_fit"] == 0.9
     assert set(amazon) == set(GENERIC_RADAR_BASELINE)
     assert await adapter.radar_baseline(None) == GENERIC_RADAR_BASELINE
+
+
+async def test_jwks_without_issuer_leaves_authentication_disabled() -> None:
+    """SECURITY §1: no issuer means no iss check, so the verifier must not be registered."""
+    from mockos.bootstrap import build_container
+    from mockos.shared.auth import TokenVerifier
+    from mockos.shared.config import Settings
+
+    settings = Settings(
+        APP_ENV="test",
+        SUPABASE_JWKS_URL="https://example.invalid/jwks.json",
+        _env_file=None,  # type: ignore[call-arg]
+    )
+    container = await build_container(settings)
+    assert container.registry.maybe(TokenVerifier) is None  # type: ignore[type-abstract]

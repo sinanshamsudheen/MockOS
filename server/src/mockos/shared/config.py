@@ -73,6 +73,8 @@ class Settings(BaseSettings):
     VOICE_ID_HR: str = ""
     VOICE_ID_STRESS: str = ""
     STRUCTURED_LLM_RETRIES: int = 2
+    LLM_RETRY_BACKOFF_S: list[float] = Field(default_factory=lambda: [0.2, 0.5, 1.2])
+    LLM_RETRY_AFTER_CAP_S: float = 60.0  # bound on a server-requested Retry-After
 
     # --- voice / turn-taking -------------------------------------------------------
     FLUX_EAGER_EOT_THRESHOLD: float = 0.55
@@ -147,6 +149,8 @@ class Settings(BaseSettings):
     CODE_MIN_INTERVAL_S: float = 2.0
     CODE_SYNC_WAIT_S: float = 1.5
     CODE_SCALE_REPEATS: int = 3
+    CODE_SCALING_LINEAR_MAX: float = 1.3  # log-log slope below this: linear-ish
+    CODE_SCALING_NLOGN_MAX: float = 1.7  # up to this: n log n-ish; above: quadratic or worse
 
     # --- identity --------------------------------------------------------------------
     RESUME_MAX_BYTES: int = 2 * 1024 * 1024

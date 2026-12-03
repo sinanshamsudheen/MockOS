@@ -18,7 +18,13 @@ from mockos.modules.interview.application.errors import (
 from mockos.modules.interview.application.ports import TranscriptRow
 from mockos.modules.interview.application.public import TranscriptAppend
 from mockos.shared.errors import InvalidRequestError, NotFoundError
-from mockos.shared.events import SessionEnded, SessionEnding, SessionInterrupted, SessionStarted
+from mockos.shared.events import (
+    AccountDeleted,
+    SessionEnded,
+    SessionEnding,
+    SessionInterrupted,
+    SessionStarted,
+)
 from mockos.shared.types import (
     Branch,
     EndReason,
@@ -367,3 +373,13 @@ async def test_transcript_persistence_failure_keeps_session_live(harness: Harnes
     await harness.service.end_session(sid, EndReason.USER)
     assert harness.registry.get(sid) is None
     assert harness.service._queue.pending >= 1
+
+
+async def test_account_deletion_stops_the_live_session(harness: Harness) -> None:
+    """FR-ACC-5: deleting the account ends its live session instead of writing to deleted rows."""
+    owner, sid = await harness.new_candidate_session(company_slug=None)
+    await harness.service.attach_pipeline(sid, owner)
+    await harness.settle()
+    assert await harness.service.active_session_count() == 1
+    await harness.service.handle_account_deleted(AccountDeleted(user_id=owner))
+    assert await harness.service.active_session_count() == 0

@@ -3,8 +3,11 @@
 import asyncio
 from uuid import UUID
 
+from mockos.modules.interview.api import router as interview_router
 from mockos.modules.interview.application.public import TranscriptAppend
 from mockos.modules.interview.application.services import InterviewService
+from mockos.shared.config import Settings
+from mockos.shared.ratelimit import limiter
 from mockos.shared.types import EndReason, SessionId, Speaker, UserId
 
 from .conftest import InterviewEnv, integration_config
@@ -343,3 +346,29 @@ async def test_admin_active_count_and_latency(
     assert latency.status_code == 200
     assert latency.json()["sessions"] == 0
     assert latency.json()["items"] == []
+
+
+async def test_session_creation_is_rate_limited(
+    interview_env: InterviewEnv,
+    api_client_factory,
+    make_user,
+    auth_headers,  # type: ignore[no-untyped-def]
+    monkeypatch,  # type: ignore[no-untyped-def]
+) -> None:
+    """SECURITY §3: RATE_LIMIT_SESSIONS is enforced by slowapi (429 rate_limited, not daily cap)."""
+    user = await make_user()
+    service = interview_env.build_service()
+    tight = Settings(APP_ENV="test", RATE_LIMIT_SESSIONS="1/minute", _env_file=None)  # type: ignore[call-arg]
+    monkeypatch.setattr(interview_router, "get_settings", lambda: tight)
+    limiter.reset()
+    try:
+        async with api_client_factory(interview_env.register(service)) as client:
+            limiter.enabled = True
+            first = await _create(client, auth_headers(user))
+            second = await _create(client, auth_headers(user))
+    finally:
+        limiter.enabled = False
+        limiter.reset()
+    assert first.status_code == 201
+    assert second.status_code == 429
+    assert second.json()["code"] == "rate_limited"

@@ -215,8 +215,8 @@ class EvaluationService:
         )
 
     async def record_thought(self, record: pub.ThoughtRecord) -> None:
-        entry = _to_entry(record)
-        fire_and_forget(self._thoughts.add([entry]), name="evaluation.record_thought")
+        # Awaited so store failures reach the caller: interview's write-behind queue retries them.
+        await self._thoughts.add([_to_entry(record)])
 
     async def explain_turn(self, request: pub.ExplainTurnRequest) -> None:
         if request.agent is ThoughtAgent.EVALUATOR:

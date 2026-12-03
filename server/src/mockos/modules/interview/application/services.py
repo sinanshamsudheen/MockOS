@@ -129,6 +129,7 @@ from mockos.shared.errors import (
     NotFoundError,
 )
 from mockos.shared.events import (
+    AccountDeleted,
     CodeEvaluated,
     EventBus,
     PhaseChanged,
@@ -265,7 +266,7 @@ class InterviewService:
             config.max_concurrent_sessions, config.capacity_retry_after_s
         )
         self._queue = WriteBehindQueue(
-            persister=RepositoryPersister(sessions, checkpoints, transcripts),
+            persister=RepositoryPersister(sessions, checkpoints, transcripts, evaluation),
             bus=bus,
             max_items=config.write_behind_buffer_max,
             retry_s=config.write_behind_retry_s,
@@ -279,6 +280,10 @@ class InterviewService:
     def start(self) -> None:
         """Start the write-behind drain loop (call from bootstrap startup)."""
         fire_and_forget(self._queue.run_forever(), name="interview.write_behind")
+
+    async def flush_writes(self) -> bool:
+        """Persist everything queued now (tests, end of session). True when the queue is empty."""
+        return await self._queue.flush_once()
 
     def stop(self) -> None:
         self._queue.stop()
@@ -801,15 +806,37 @@ class InterviewService:
     async def handle_turn_scored(self, event: TurnScored) -> None:
         await self.apply_turn_score(event.session_id, event.seq, event.quality, event.comfort)
 
+    async def handle_account_deleted(self, event: AccountDeleted) -> None:
+        """Deleting the account cascades the session rows: stop any live session and drop its
+        queued writes, so they cannot fail and retry forever (write-behind head-of-line stall)."""
+        for runtime in self._registry.runtimes():
+            if runtime.user_id != event.user_id:
+                continue
+            self._registry.release(runtime.session_id)
+            self._cancel_timers(runtime)
+            self._queue.discard_session(runtime.session_id)
+            self._pending_ingest.pop(runtime.session_id, None)
+            self._bus.publish(
+                SessionEnded(
+                    session_id=runtime.session_id,
+                    user_id=event.user_id,
+                    reason=EndReason.ERROR,
+                    at=self._now(),
+                )
+            )
+
     async def handle_report_ready(self, event: ReportReady) -> None:
         pending = self._pending_ingest.pop(event.session_id, None)
         if pending is None or event.status != JobStatus.READY or not pending.qa_pairs:
             return
+        # Consent is snapshotted at session start; a withdrawal still stops ingestion (FR-ACC-3).
+        ctx = await self._identity.get_candidate_context(pending.user_id)
+        if ctx is None or not ctx.corpus_consent:
+            return
         if pending.company_slug is None:
             verified = False
         else:
-            ctx = await self._identity.get_candidate_context(pending.user_id)
-            placed = ctx.placed_company if ctx is not None else None
+            placed = ctx.placed_company
             verified = (
                 placed is not None
                 and placed.strip().lower() == pending.company_slug.strip().lower()
@@ -1219,7 +1246,7 @@ class InterviewService:
             internal_reasoning=reasoning[:300],
             metrics=metrics or {},
         )
-        fire_and_forget(self._evaluation.record_thought(record), name="interview.thought")
+        self._queue.enqueue_thought(record)
 
     def _record_route_thought(
         self, runtime: SessionRuntime, agent: AgentId, route: Route, now_ms: int

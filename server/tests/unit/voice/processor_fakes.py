@@ -34,6 +34,8 @@ SPEECH = SpeechConfig(
     spoken_max_words=60,
     llm_model="m",
     tts_model="t",
+    llm_retry_backoff_s=(0.2, 0.5, 1.2),
+    llm_retry_after_cap_s=60.0,
 )
 
 

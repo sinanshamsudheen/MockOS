@@ -92,7 +92,7 @@ async def test_route_is_recorded_as_thought_on_commit(harness: Harness) -> None:
     sid, _ = await _live(harness)
     route = _decide(harness, sid, now=0)
     _commit(harness, sid, route, now=0)
-    await harness.settle()
+    await harness.service.flush_writes()
     kinds = [t.kind for t in harness.evaluation.thoughts]
     assert "route" in kinds
     assert harness.evaluation.thoughts[0].agent.value == route.agent.value
@@ -114,7 +114,7 @@ async def test_stress_fires_after_two_consecutive_high_comfort_turns(harness: Ha
     runtime = harness.registry.get(sid)
     assert runtime is not None
     assert runtime.state.stress_applied is True
-    await harness.settle()
+    await harness.service.flush_writes()
     assert any(
         t.kind == "interrupt" and t.trigger == "stress_rule" for t in harness.evaluation.thoughts
     )
@@ -239,6 +239,7 @@ async def test_phase_change_writes_thought_and_publishes_event(harness: Harness)
     sid, _ = await _live(harness)
     await _advance_to(harness, sid, Phase.DSA)
     await harness.settle()
+    await harness.service.flush_writes()
     assert any(t.kind == "phase_change" for t in harness.evaluation.thoughts)
     assert any(isinstance(e, PhaseChanged) and e.phase == Phase.DSA for e in harness.events)
 

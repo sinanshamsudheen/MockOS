@@ -44,7 +44,7 @@ class JwtVerifier:
         jwks_url: str,
         *,
         audience: str,
-        issuer: str | None,
+        issuer: str,  # required: PyJWT skips the iss check when it is None
         algorithms: list[str],
         cache_ttl_s: int = 600,
     ) -> None:

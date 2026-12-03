@@ -18,6 +18,7 @@ import logging
 from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
+from mockos.modules.evaluation.application.public import ThoughtRecord
 from mockos.modules.interview.application.ports import (
     CheckpointRecord,
     CheckpointRepository,
@@ -41,6 +42,12 @@ class WritePersister(Protocol):
 
     async def save_session(self, record: SessionRecord) -> None: ...
 
+    async def save_thought(self, record: ThoughtRecord) -> None: ...
+
+
+class ThoughtSink(Protocol):
+    async def record_thought(self, record: ThoughtRecord) -> None: ...
+
 
 class RepositoryPersister:
     def __init__(
@@ -48,10 +55,12 @@ class RepositoryPersister:
         sessions: SessionRepository,
         checkpoints: CheckpointRepository,
         transcripts: TranscriptRepository,
+        thoughts: ThoughtSink,
     ) -> None:
         self._sessions = sessions
         self._checkpoints = checkpoints
         self._transcripts = transcripts
+        self._thoughts = thoughts
 
     async def save_transcript(self, session_id: SessionId, rows: list[TranscriptRow]) -> None:
         await self._transcripts.insert_many(session_id, rows)
@@ -62,14 +71,18 @@ class RepositoryPersister:
     async def save_session(self, record: SessionRecord) -> None:
         await self._sessions.update_lifecycle(record)
 
+    async def save_thought(self, record: ThoughtRecord) -> None:
+        await self._thoughts.record_thought(record)
+
 
 @dataclass
 class WriteOp:
-    kind: Literal["transcript", "checkpoint", "session"]
+    kind: Literal["transcript", "checkpoint", "session", "thought"]
     session_id: SessionId
     rows: list[TranscriptRow] = field(default_factory=list)
     checkpoint: CheckpointRecord | None = None
     session: SessionRecord | None = None
+    thought: ThoughtRecord | None = None
     in_flight: bool = False
 
     @property
@@ -101,6 +114,7 @@ class WriteBehindQueue:
         self._wake = asyncio.Event()
         self._lock = asyncio.Lock()
         self._stopped = False
+        self._discarded: set[SessionId] = set()
 
     # --- introspection ---------------------------------------------------------------
     @property
@@ -140,6 +154,14 @@ class WriteBehindQueue:
         ]
         self._push(WriteOp(kind="checkpoint", session_id=record.session_id, checkpoint=record))
 
+    def discard_session(self, session_id: SessionId) -> None:
+        """The session was deleted (account deletion): drop its queued writes for good.
+
+        An in-flight write is kept (it is the head); its failure is then dropped instead of retried.
+        """
+        self._discarded.add(session_id)
+        self._ops = [op for op in self._ops if op.session_id != session_id or op.in_flight]
+
     def discard_checkpoints(self, session_id: SessionId) -> None:
         self._ops = [
             op
@@ -150,6 +172,9 @@ class WriteBehindQueue:
     def enqueue_session(self, record: SessionRecord) -> None:
         self._push(WriteOp(kind="session", session_id=record.id, session=record))
 
+    def enqueue_thought(self, record: ThoughtRecord) -> None:
+        self._push(WriteOp(kind="thought", session_id=record.session_id, thought=record))
+
     def _push(self, op: WriteOp) -> None:
         if len(self._ops) >= self._max and not self._evict_for(op):
             return
@@ -157,12 +182,20 @@ class WriteBehindQueue:
         self._wake.set()
 
     def _evict_for(self, incoming: WriteOp) -> bool:
-        """Make room for ``incoming``. False when the incoming droppable op must be dropped."""
-        for index, existing in enumerate(self._ops):
-            if not existing.protected and not existing.in_flight:
-                del self._ops[index]
-                self._incomplete.add(existing.session_id)
-                return True
+        """Make room for ``incoming``. False when the incoming droppable op must be dropped.
+
+        Evaluator events (thoughts) go first, oldest first; then other droppable ops.
+        """
+        victims = [
+            index
+            for index, existing in enumerate(self._ops)
+            if not existing.protected and not existing.in_flight
+        ]
+        thoughts = [i for i in victims if self._ops[i].kind == "thought"]
+        for index in thoughts[:1] or victims[:1]:
+            existing = self._ops.pop(index)
+            self._incomplete.add(existing.session_id)
+            return True
         if not incoming.protected:
             self._incomplete.add(incoming.session_id)
             logger.warning("write-behind buffer full of protected items; dropping incoming")
@@ -183,11 +216,17 @@ class WriteBehindQueue:
     async def _flush_locked(self) -> bool:
         while self._ops:
             op = self._ops[0]
+            if op.session_id in self._discarded:
+                self._ops.pop(0)
+                continue
             op.in_flight = True
             try:
                 await self._save(op)
             except Exception:
                 op.in_flight = False
+                if op.session_id in self._discarded:
+                    self._ops.pop(0)
+                    continue
                 self._on_failure(op)
                 return False
             self._ops.pop(0)
@@ -201,6 +240,8 @@ class WriteBehindQueue:
             await self._persister.save_checkpoint(op.checkpoint)
         elif op.kind == "session" and op.session is not None:
             await self._persister.save_session(op.session)
+        elif op.kind == "thought" and op.thought is not None:
+            await self._persister.save_thought(op.thought)
 
     def _on_failure(self, op: WriteOp) -> None:
         self._degraded = True

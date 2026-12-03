@@ -4,7 +4,7 @@ only observes frames, waits, and pushes the resulting frames and client messages
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Protocol
 
 import openai
@@ -69,9 +69,13 @@ class DegradationHandler:
         downstream: Downstream,
         loaded_agent: Callable[[], AgentId | None],
         now_ms: Callable[[], int],
+        backoff_s: Sequence[float],
+        retry_after_cap_s: float,
     ) -> None:
         self._down = downstream
         self._agent = loaded_agent
+        self._backoff_s = tuple(backoff_s)
+        self._retry_after_cap_s = retry_after_cap_s
         self._now_ms = now_ms
         self._llm_failures = 0
 
@@ -81,7 +85,13 @@ class DegradationHandler:
     async def on_llm_error(self, error: ErrorFrame) -> None:
         retryable, retry_after = classify_llm_error(error.exception)
         self._llm_failures += 1
-        delay = llm_retry_delay(self._llm_failures, retryable=retryable, retry_after_s=retry_after)
+        delay = llm_retry_delay(
+            self._llm_failures,
+            retryable=retryable,
+            retry_after_s=retry_after,
+            backoff_s=self._backoff_s,
+            retry_after_cap_s=self._retry_after_cap_s,
+        )
         if delay is None:
             self._llm_failures = 0
             await self._down.send(
@@ -172,7 +182,7 @@ class ServiceWatchdog(BaseObserver):
             self._handler.llm_succeeded()
 
     def _arm(self) -> None:
-        self._timer = asyncio.create_task(self._watch())
+        self._timer = fire_and_forget(self._watch(), name="voice-tts-watchdog")
 
     def _disarm(self) -> None:
         if self._timer is not None:

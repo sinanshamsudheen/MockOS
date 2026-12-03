@@ -7,6 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, status
 from pydantic import BaseModel
+from slowapi.util import get_remote_address
 
 from mockos.modules.evaluation.api.schemas import (
     GhostResponse,
@@ -77,7 +78,7 @@ async def evaluation_revoke_share(user: CurrentUser, session_id: UUID, svc: Eval
 
 
 @router.get("/share/{token}", responses=problem_responses(404, 429))
-@limiter.limit(_share_views_limit)
+@limiter.limit(_share_views_limit, key_func=get_remote_address)  # public: never key on a token
 async def evaluation_get_shared_report(
     request: Request, token: str, svc: Evaluation
 ) -> SharedReportResponse:

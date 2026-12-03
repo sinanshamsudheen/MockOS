@@ -107,3 +107,13 @@ async def test_failed_report_is_not_ingested(harness: Harness) -> None:
         ReportReady(session_id=SessionId(sid), status=JobStatus.FAILED)
     )
     assert harness.corpus.ingested == []
+
+
+async def test_consent_withdrawn_before_report_blocks_ingestion(harness: Harness) -> None:
+    """FR-ACC-3: consent is revocable; a withdrawal before the report stops corpus ingestion."""
+    sid = await _run_session(harness, corpus_consent=True)
+    harness.identity.ctx = make_ctx(corpus_consent=False)
+    await harness.service.handle_report_ready(
+        ReportReady(session_id=SessionId(sid), status=JobStatus.READY)
+    )
+    assert harness.corpus.ingested == []
