@@ -117,6 +117,7 @@ When a module needs data or an action from a module it may **not** import, it de
 | `code_exec.application.ports.SessionGate` | `interview.public.InterviewFacade.get_session_access` |
 | `evaluation.application.ports.SessionDirectory` / `CandidateNames` / `CompanyBaselines` | `interview.public` / `identity.public` / `corpus.public` |
 | `corpus.application.ports.GiftCodeIssuer` | `identity.public.IdentityFacade.issue_gift_code` |
+| `identity.application.ports.ResumeParser` | `agents.public.AgentsFacade.parse_resume` |
 | `shared.auth.AdminChecker` | `identity.public.IdentityFacade.is_admin` |
 
 Push-style flows use `shared.events` (events are defined in the shared kernel): `CodeEvaluated` (code_exec → interview + voice `code.result`), `CodeProblemOpened` (→ voice `code.open`), `TurnScored` (evaluation → interview + voice `metrics.update`), `PhaseChanged`, `NoticeRaised`, `SessionEnding`, `SessionEnded`, `ReportReady` (→ interview triggers corpus session ingestion).
