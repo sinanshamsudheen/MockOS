@@ -178,6 +178,23 @@ async def test_deferred_stress_interrupt_is_recorded_as_thought(harness: Harness
     assert deferred[0].t_ms == 4000
 
 
+async def test_claimed_complexity_reaches_session_access(harness: Harness) -> None:
+    """FR-CODE-4: the evaluator's complexity claim is exposed via SessionAccess so code_exec
+    can fill STUDENT_CLAIMED_COMPLEXITY in the <code_result> block."""
+    sid, _ = await _live(harness)
+    await _into_dsa_with_history(harness, sid)
+    harness.evaluation.next_claimed_complexity = "O(n log n)"
+    await _candidate_turn(harness, sid, 0.5, 1000, 4000)
+    access = await harness.service.get_session_access(sid)
+    assert access is not None
+    assert access.claimed_complexity == "O(n log n)"
+    harness.evaluation.next_claimed_complexity = None  # a later turn without a claim keeps it
+    await _candidate_turn(harness, sid, 0.5, 4000, 6000)
+    access = await harness.service.get_session_access(sid)
+    assert access is not None
+    assert access.claimed_complexity == "O(n log n)"
+
+
 async def test_barge_in_blocks_mid_answer_interrupt_until_candidate_ends(harness: Harness) -> None:
     """FR-VOICE-4: candidate barge-in always wins over an agent interrupt."""
     sid, _ = await _live(harness)

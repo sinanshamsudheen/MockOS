@@ -251,6 +251,7 @@ class FakeCorpus:
 class FakeEvaluation:
     def __init__(self) -> None:
         self.thoughts: list[ThoughtRecord] = []
+        self.next_claimed_complexity: str | None = None
         self.explained: list[ExplainTurnRequest] = []
         self.reports: list[ReportRequest] = []
         self.scores: list[ScoreTurnRequest] = []
@@ -269,6 +270,7 @@ class FakeEvaluation:
             acoustic_confidence=0.5,
             confidence=0.5,
             color=AnswerColor.GREEN,
+            claimed_complexity=self.next_claimed_complexity,
         )
 
     async def record_thought(self, record: ThoughtRecord) -> None:
