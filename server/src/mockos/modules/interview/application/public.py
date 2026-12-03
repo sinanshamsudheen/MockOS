@@ -119,6 +119,15 @@ class AgentTurnPlan(_Dto):
     history: list[HistoryMessage]  # shared transcript, speaker-labelled, candidate text tagged
 
 
+class TurnLatency(_Dto):
+    """Per-turn timings recorded by voice (ARCHITECTURE.md §7). Session-relative ms."""
+
+    eot_ms: int
+    first_audio_ms: int | None = None
+    eager_eot_ms: int | None = None
+    speculation_hit: bool = False
+
+
 class InterviewFacade(Protocol):
     # --- authorization / lookups (async; off the audio path) ------------------------
     async def get_session_access(self, session_id: SessionId) -> SessionAccess | None: ...
@@ -185,3 +194,17 @@ class InterviewFacade(Protocol):
     ) -> None: ...
 
     async def active_session_count(self) -> int: ...
+
+    # --- additions for voice (audio path: synchronous, in-memory only) ---------------
+    def record_turn_latency(self, session_id: SessionId, record: TurnLatency) -> None:
+        """Collected per session; aggregated into ``interview_sessions.latency_stats``."""
+        ...
+
+    def add_usage(self, session_id: SessionId, llm_tokens: int, tts_chars: int) -> None:
+        """Add LLM token / TTS character usage. Crossing a budget moves the session to CLOSING
+        at the next turn boundary (NFR-COST-1)."""
+        ...
+
+    def signal_topic_exhausted(self, session_id: SessionId) -> None:
+        """The current phase owner has no more to cover; the phase ends at the next boundary."""
+        ...
