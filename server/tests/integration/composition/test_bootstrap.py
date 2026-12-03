@@ -141,3 +141,54 @@ async def test_seed_problems_loaded_on_startup(container: Container) -> None:
     async with container.session_factory() as s:
         n = (await s.execute(text("SELECT count(*) FROM app.coding_problems"))).scalar_one()
     assert n >= 3
+
+
+async def test_capacity_limit_returns_503_with_retry_after(
+    container: Container,
+    make_user: Callable[[], Awaitable[UserId]],
+    auth_headers: Callable[[UUID], dict[str, str]],
+) -> None:
+    """NFR-CAP-1: with MAX_CONCURRENT_SESSIONS=2 live sessions, a third user's
+    ``POST /sessions`` is rejected with 503 ``capacity_full`` and ``Retry-After``; ending a
+    session frees the slot."""
+    assert container.settings.MAX_CONCURRENT_SESSIONS == 2
+    app = create_app(container.settings, container=container)
+    await container.startup()
+    interview = container.registry.get(InterviewFacade)  # type: ignore[type-abstract]
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://t/api/v1") as client:
+        live: list[tuple[UserId, str]] = []
+        for _ in range(3):
+            user = await make_user()
+            r = await client.put(
+                "/me/profile",
+                headers=auth_headers(user),
+                json={"full_name": "Cap Test", "branch": "cs", "confirm_adult": True},
+            )
+            assert r.status_code == 200, r.text
+            live.append((user, ""))
+        for i in range(2):
+            user = live[i][0]
+            created = await client.post(
+                "/sessions", headers=auth_headers(user), json={"mode": "blitz", "branch": "cs"}
+            )
+            assert created.status_code == 201, created.text
+            sid = created.json()["session_id"]
+            await interview.attach_pipeline(SessionId(UUID(sid)), user)
+            live[i] = (user, sid)
+        assert await interview.active_session_count() == 2
+
+        third = live[2][0]
+        full = await client.post(
+            "/sessions", headers=auth_headers(third), json={"mode": "blitz", "branch": "cs"}
+        )
+        assert full.status_code == 503, full.text
+        assert full.json()["code"] == "capacity_full"
+        assert int(full.headers["Retry-After"]) == container.settings.CAPACITY_RETRY_AFTER_S
+
+        ended = await client.post(f"/sessions/{live[0][1]}/end", headers=auth_headers(live[0][0]))
+        assert ended.status_code == 200, ended.text
+        freed = await client.post(
+            "/sessions", headers=auth_headers(third), json={"mode": "blitz", "branch": "cs"}
+        )
+        assert freed.status_code == 201, freed.text
