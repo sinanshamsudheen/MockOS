@@ -10,6 +10,7 @@
       "!dist",
       "!build",
       "!src/gen",
+      "!kubb-lock.json",
       "!public/mockServiceWorker.js",
       "!playwright-report",
       "!test-results"
