@@ -43,3 +43,8 @@ next-env.d.ts
 .vinext/
 .wrangler/
 !.env.example
+
+# playwright
+/test-results/
+/playwright-report/
+/blob-report/
