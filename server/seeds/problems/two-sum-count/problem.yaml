@@ -1,0 +1,9 @@
+slug: two-sum-count
+title: Two Sum Count
+difficulty: easy
+tags: [arrays, hashing]
+company_slugs: []
+expected_complexity: "O(n)"
+checker: exact
+time_limit_ms: 2000
+memory_limit_mb: 256

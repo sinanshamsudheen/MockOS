@@ -1,0 +1,9 @@
+slug: max-subarray
+title: Max Subarray
+difficulty: medium
+tags: [arrays, dynamic-programming]
+company_slugs: []
+expected_complexity: "O(n)"
+checker: exact
+time_limit_ms: 2000
+memory_limit_mb: 256
