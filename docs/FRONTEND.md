@@ -67,14 +67,15 @@ scene/
 ├── CameraRig.tsx        # 60° FOV, eases to frame active speaker over 300 ms
 ├── Lighting.tsx         # key light per seat; active 100 %, others 60 %
 ├── NamePlate.tsx        # drei <Html> label
-├── config.ts            # seat positions, pose→clip map, morph name map, MOUTH_SCALE
+├── config.ts            # seat positions, personas, pose→clip map, MORPH_MAP, MOUTH_SCALE, FACE_PRESETS
+├── lipsync.ts, faces.ts, camera.ts, lightLevels.ts   # pure, unit-tested helpers
 └── xr/                  # (later) XR entry, controllers — must not change other files
 ```
 
 Rules:
 - The scene **reads only from Zustand stores** — no network, no Pipecat imports. This keeps it reusable in XR and testable.
 - Seats: three avatars on the far arc of a table; camera at candidate seat, slight downward tilt.
-- Performance budget: 60 fps on a mid-range laptop iGPU; each avatar ≤ 30k triangles, textures ≤ 1024², total scene < 15 MB transferred. Use `<PerformanceMonitor>` to drop DPR on slow devices.
+- Performance budget: 60 fps on a mid-range laptop iGPU; each avatar ≤ 30k triangles, textures ≤ 1024², total scene < 15 MB transferred. Use drei's `<PerformanceMonitor>` to drop DPR on slow devices.
 - Lazy-load the scene and GLBs; show a loading state with progress (`useProgress`).
 
 ## 5. Avatars
@@ -94,12 +95,14 @@ gltf-transform optimize in.glb out.glb --compress meshopt --texture-compress web
 ```
 Commit optimized GLBs to `client/public/avatars/` (we own the assets; no runtime dependency on Avaturn).
 
+**Placeholders (current state):** until the Avaturn exports exist, `client/scripts/make-placeholder-avatars.mjs` generates low-poly `technical.glb`, `hr.glb`, `stress.glb` (with the real ARKit morph-target names) and `animations.glb` (clips `idle`, `thinking`, `skeptical`, `impressed`, `aggressive`). To swap in real avatars, follow `client/public/avatars/README.md`: export, retarget the Mixamo clips to the same names, run `scripts/optimize-avatars.sh`, update `MORPH_MAP` if names differ; `src/scene/assets.test.ts` enforces names and a per-file size budget. `engaged`/`concerned` reuse the `idle`/`thinking` clips with their own face presets (`scene/config.ts`).
+
 **Pose transitions:** `useAnimations` + `action.crossFadeTo(next, 0.2)` (200 ms). Face presets per pose blend morph targets over 200 ms:
 
 | Pose | Face preset |
 |---|---|
 | idle | neutral |
-| thinking | slight brow raise, eyes up-left, jaw slightly forward |
+| thinking | slight brow raise (eyes up-left / jaw forward need morphs not yet in `MORPH_MAP`) |
 | skeptical | brow furrow 0.5, slight squint |
 | impressed | brow raise 0.6, slight smile |
 | aggressive | brow furrow 0.9, squint 0.6 |

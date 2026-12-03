@@ -158,6 +158,8 @@ Both are produced by `cd server && uv run python scripts/export_contracts.py` (n
 
 ### 4.2 Contract notes (v1)
 
+- Report scales (as consumed by the client): `confidence`, `clarity`, radar scores and live `metrics.update` values are 0–1; `technical_accuracy_pct` is 0–100; `MomentOfLoss.drop` is rendered as a magnitude; `filler_spans` are character offsets into the turn `text` (end exclusive). The share URL is returned only by `POST /reports/{id}/share`; the report carries `shared: boolean`.
+
 - WebRTC signaling routes live in the `voice` module (`voice_create_webrtc_offer`, `voice_add_ice_candidates`); bodies mirror Pipecat's `SmallWebRTCRequest` / `SmallWebRTCPatchRequest` (snake_case `pc_id`, `restart_pc`, `request_data`, `sdp_mid`, `sdp_mline_index`).
 - `code/run` and `code/submit` always return `200` with a `SubmissionResponse`; `status` is `queued`/`running` when execution exceeds 1.5 s.
 - `POST /sessions` may also return `429 daily_limit_reached` (SECURITY.md §3) and `503 maintenance` when `MAINTENANCE_MODE` is on.
