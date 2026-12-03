@@ -1,0 +1,542 @@
+[project]
+name = "mockos-server"
+version = "0.1.0"
+description = "MockOS backend: FastAPI + Pipecat + PydanticAI modular monolith"
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+license = "MIT"
+dependencies = [
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
+    "boto3>=1.44.18",
+    "fastapi>=0.165.0",
+    "httpx>=0.28.1",
+    "logfire[fastapi,httpx,sqlalchemy]>=6.1.0",
+    "openai>=3.63.0",
+    "pgvector>=0.5.1",
+    "pipecat-ai[cartesia,deepgram,openai,webrtc]>=1.17.0",
+    "pydantic>=2.14.4",
+    "pydantic-ai-slim[openai]>=2.78.0",
+    "pydantic-evals>=2.78.0",
+    "pydantic-settings>=2.16.3",
+    "pyjwt[crypto]>=2.15.1",
+    "pymupdf>=2.2",
+    "python-multipart>=0.0.34",
+    "pyyaml>=6.0.4",
+    "slowapi>=0.1.10",
+    "sqlalchemy[asyncio]>=2.1.9",
+    "supabase>=2.34.1",
+    "tenacity>=9.2.1",
+    "uuid-utils>=1.3.0",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mockos"]
+
+[dependency-groups]
+dev = [
+    "asgi-lifespan>=2.1.0",
+    "import-linter>=2.17",
+    "polyfactory>=3.5.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "respx>=0.23.1",
+    "ruff>=0.17.6",
+    "testcontainers[postgres]>=4.15.0",
+    "ty>=1.0.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["src", "tests"]
+extend-exclude = ["migrations/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "S", "RUF", "PT", "N", "TID"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "parents"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "S311", "PT011"]
+"migrations/**" = ["S608"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["mockos"]
+
+[tool.ty.environment]
+python-version = "3.13"
+
+[tool.ty.src]
+include = ["src", "tests", "migrations", "scripts"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra --strict-markers"
+markers = [
+    "unit: pure/fast tests",
+    "integration: needs Docker (testcontainers) or HTTP app",
+    "evals: pydantic-evals LLM suites (need keys)",
+    "latency: latency harness",
+    "needs_keys: requires real third-party API keys",
+]
+
+[tool.importlinter]
+root_package = "mockos"
+include_external_packages = true
+
+# 1. Layers inside every module (REPO_STRUCTURE.md §3). "|" = independent siblings.
+[[tool.importlinter.contracts]]
+id = "layers"
+name = "Module layers"
+type = "layers"
+containers = [
+    "mockos.modules.identity",
+    "mockos.modules.interview",
+    "mockos.modules.voice",
+    "mockos.modules.agents",
+    "mockos.modules.evaluation",
+    "mockos.modules.code_exec",
+    "mockos.modules.corpus",
+]
+layers = ["api", "persistence | providers", "application", "domain"]
+
+# 1b. Layers allow higher -> lower, so explicitly forbid api -> persistence/providers.
+[[tool.importlinter.contracts]]
+id = "api-only-application"
+name = "API layer only talks to application"
+type = "forbidden"
+source_modules = ["mockos.modules.*.api"]
+forbidden_modules = ["mockos.modules.*.persistence", "mockos.modules.*.providers"]
+
+# 2. Domain purity: no frameworks / I/O, no other layers or modules' outer layers.
+[[tool.importlinter.contracts]]
+id = "domain-pure"
+name = "Domain is framework-free"
+type = "forbidden"
+source_modules = ["mockos.modules.*.domain"]
+forbidden_modules = [
+    "fastapi",
+    "starlette",
+    "sqlalchemy",
+    "asyncpg",
+    "pipecat",
+    "pydantic_ai",
+    "httpx",
+    "openai",
+    "supabase",
+    "boto3",
+    "logfire",
+    "mockos.modules.*.api",
+    "mockos.modules.*.application",
+    "mockos.modules.*.persistence",
+    "mockos.modules.*.providers",
+]
+
+# 2b. The shared kernel never depends on modules.
+[[tool.importlinter.contracts]]
+id = "shared-kernel"
+name = "Shared kernel does not import modules"
+type = "forbidden"
+source_modules = ["mockos.shared"]
+forbidden_modules = ["mockos.modules", "mockos.bootstrap", "mockos.main"]
+
+# 2c. Only the composition root (bootstrap/main) sees everything.
+[[tool.importlinter.contracts]]
+id = "no-composition-root-imports"
+name = "Modules never import the composition root"
+type = "forbidden"
+source_modules = ["mockos.modules"]
+forbidden_modules = ["mockos.bootstrap", "mockos.main"]
+
+# 3.identity: direct imports of other modules only via application.public
+[[tool.importlinter.contracts]]
+id = "public-only-identity"
+name = "identity: cross-module access only via application.public"
+type = "forbidden"
+source_modules = ["mockos.modules.identity"]
+forbidden_modules = [
+    "mockos.modules.interview",
+    "mockos.modules.voice",
+    "mockos.modules.agents",
+    "mockos.modules.evaluation",
+    "mockos.modules.code_exec",
+    "mockos.modules.corpus",
+]
+allow_indirect_imports = true
+unmatched_ignore_imports_alerting = "none"
+ignore_imports = [
+    "mockos.modules.identity.** -> mockos.modules.interview.application.public",
+    "mockos.modules.identity.** -> mockos.modules.voice.application.public",
+    "mockos.modules.identity.** -> mockos.modules.agents.application.public",
+    "mockos.modules.identity.** -> mockos.modules.evaluation.application.public",
+    "mockos.modules.identity.** -> mockos.modules.code_exec.application.public",
+    "mockos.modules.identity.** -> mockos.modules.corpus.application.public",
+]
+
+# 3.interview: direct imports of other modules only via application.public
+[[tool.importlinter.contracts]]
+id = "public-only-interview"
+name = "interview: cross-module access only via application.public"
+type = "forbidden"
+source_modules = ["mockos.modules.interview"]
+forbidden_modules = [
+    "mockos.modules.identity",
+    "mockos.modules.voice",
+    "mockos.modules.agents",
+    "mockos.modules.evaluation",
+    "mockos.modules.code_exec",
+    "mockos.modules.corpus",
+]
+allow_indirect_imports = true
+unmatched_ignore_imports_alerting = "none"
+ignore_imports = [
+    "mockos.modules.interview.** -> mockos.modules.identity.application.public",
+    "mockos.modules.interview.** -> mockos.modules.voice.application.public",
+    "mockos.modules.interview.** -> mockos.modules.agents.application.public",
+    "mockos.modules.interview.** -> mockos.modules.evaluation.application.public",
+    "mockos.modules.interview.** -> mockos.modules.code_exec.application.public",
+    "mockos.modules.interview.** -> mockos.modules.corpus.application.public",
+]
+
+# 3.voice: direct imports of other modules only via application.public
+[[tool.importlinter.contracts]]
+id = "public-only-voice"
+name = "voice: cross-module access only via application.public"
+type = "forbidden"
+source_modules = ["mockos.modules.voice"]
+forbidden_modules = [
+    "mockos.modules.identity",
+    "mockos.modules.interview",
+    "mockos.modules.agents",
+    "mockos.modules.evaluation",
+    "mockos.modules.code_exec",
+    "mockos.modules.corpus",
+]
+allow_indirect_imports = true
+unmatched_ignore_imports_alerting = "none"
+ignore_imports = [
+    "mockos.modules.voice.** -> mockos.modules.identity.application.public",
+    "mockos.modules.voice.** -> mockos.modules.interview.application.public",
+    "mockos.modules.voice.** -> mockos.modules.agents.application.public",
+    "mockos.modules.voice.** -> mockos.modules.evaluation.application.public",
+    "mockos.modules.voice.** -> mockos.modules.code_exec.application.public",
+    "mockos.modules.voice.** -> mockos.modules.corpus.application.public",
+]
+
+# 3.agents: direct imports of other modules only via application.public
+[[tool.importlinter.contracts]]
+id = "public-only-agents"
+name = "agents: cross-module access only via application.public"
+type = "forbidden"
+source_modules = ["mockos.modules.agents"]
+forbidden_modules = [
+    "mockos.modules.identity",
+    "mockos.modules.interview",
+    "mockos.modules.voice",
+    "mockos.modules.evaluation",
+    "mockos.modules.code_exec",
+    "mockos.modules.corpus",
+]
+allow_indirect_imports = true
+unmatched_ignore_imports_alerting = "none"
+ignore_imports = [
+    "mockos.modules.agents.** -> mockos.modules.identity.application.public",
+    "mockos.modules.agents.** -> mockos.modules.interview.application.public",
+    "mockos.modules.agents.** -> mockos.modules.voice.application.public",
+    "mockos.modules.agents.** -> mockos.modules.evaluation.application.public",
+    "mockos.modules.agents.** -> mockos.modules.code_exec.application.public",
+    "mockos.modules.agents.** -> mockos.modules.corpus.application.public",
+]
+
+# 3.evaluation: direct imports of other modules only via application.public
+[[tool.importlinter.contracts]]
+id = "public-only-evaluation"
+name = "evaluation: cross-module access only via application.public"
+type = "forbidden"
+source_modules = ["mockos.modules.evaluation"]
+forbidden_modules = [
+    "mockos.modules.identity",
+    "mockos.modules.interview",
+    "mockos.modules.voice",
+    "mockos.modules.agents",
+    "mockos.modules.code_exec",
+    "mockos.modules.corpus",
+]
+allow_indirect_imports = true
+unmatched_ignore_imports_alerting = "none"
+ignore_imports = [
+    "mockos.modules.evaluation.** -> mockos.modules.identity.application.public",
+    "mockos.modules.evaluation.** -> mockos.modules.interview.application.public",
+    "mockos.modules.evaluation.** -> mockos.modules.voice.application.public",
+    "mockos.modules.evaluation.** -> mockos.modules.agents.application.public",
+    "mockos.modules.evaluation.** -> mockos.modules.code_exec.application.public",
+    "mockos.modules.evaluation.** -> mockos.modules.corpus.application.public",
+]
+
+# 3.code_exec: direct imports of other modules only via application.public
+[[tool.importlinter.contracts]]
+id = "public-only-code_exec"
+name = "code_exec: cross-module access only via application.public"
+type = "forbidden"
+source_modules = ["mockos.modules.code_exec"]
+forbidden_modules = [
+    "mockos.modules.identity",
+    "mockos.modules.interview",
+    "mockos.modules.voice",
+    "mockos.modules.agents",
+    "mockos.modules.evaluation",
+    "mockos.modules.corpus",
+]
+allow_indirect_imports = true
+unmatched_ignore_imports_alerting = "none"
+ignore_imports = [
+    "mockos.modules.code_exec.** -> mockos.modules.identity.application.public",
+    "mockos.modules.code_exec.** -> mockos.modules.interview.application.public",
+    "mockos.modules.code_exec.** -> mockos.modules.voice.application.public",
+    "mockos.modules.code_exec.** -> mockos.modules.agents.application.public",
+    "mockos.modules.code_exec.** -> mockos.modules.evaluation.application.public",
+    "mockos.modules.code_exec.** -> mockos.modules.corpus.application.public",
+]
+
+# 3.corpus: direct imports of other modules only via application.public
+[[tool.importlinter.contracts]]
+id = "public-only-corpus"
+name = "corpus: cross-module access only via application.public"
+type = "forbidden"
+source_modules = ["mockos.modules.corpus"]
+forbidden_modules = [
+    "mockos.modules.identity",
+    "mockos.modules.interview",
+    "mockos.modules.voice",
+    "mockos.modules.agents",
+    "mockos.modules.evaluation",
+    "mockos.modules.code_exec",
+]
+allow_indirect_imports = true
+unmatched_ignore_imports_alerting = "none"
+ignore_imports = [
+    "mockos.modules.corpus.** -> mockos.modules.identity.application.public",
+    "mockos.modules.corpus.** -> mockos.modules.interview.application.public",
+    "mockos.modules.corpus.** -> mockos.modules.voice.application.public",
+    "mockos.modules.corpus.** -> mockos.modules.agents.application.public",
+    "mockos.modules.corpus.** -> mockos.modules.evaluation.application.public",
+    "mockos.modules.corpus.** -> mockos.modules.code_exec.application.public",
+]
+
+# 4.identity: allowed edges -> (none)
+[[tool.importlinter.contracts]]
+id = "edges-identity"
+name = "identity: only allowed module edges"
+type = "forbidden"
+source_modules = ["mockos.modules.identity"]
+forbidden_modules = [
+    "mockos.modules.interview",
+    "mockos.modules.voice",
+    "mockos.modules.agents",
+    "mockos.modules.evaluation",
+    "mockos.modules.code_exec",
+    "mockos.modules.corpus",
+]
+
+# 4.interview: allowed edges -> agents, code_exec, corpus, evaluation, identity
+[[tool.importlinter.contracts]]
+id = "edges-interview"
+name = "interview: only allowed module edges"
+type = "forbidden"
+source_modules = ["mockos.modules.interview"]
+forbidden_modules = [
+    "mockos.modules.voice",
+]
+
+# 4.voice: allowed edges -> interview, agents
+[[tool.importlinter.contracts]]
+id = "edges-voice"
+name = "voice: only allowed module edges"
+type = "forbidden"
+source_modules = ["mockos.modules.voice"]
+forbidden_modules = [
+    "mockos.modules.identity",
+    "mockos.modules.evaluation",
+    "mockos.modules.code_exec",
+    "mockos.modules.corpus",
+]
+
+# 4.agents: allowed edges -> (none)
+[[tool.importlinter.contracts]]
+id = "edges-agents"
+name = "agents: only allowed module edges"
+type = "forbidden"
+source_modules = ["mockos.modules.agents"]
+forbidden_modules = [
+    "mockos.modules.identity",
+    "mockos.modules.interview",
+    "mockos.modules.voice",
+    "mockos.modules.evaluation",
+    "mockos.modules.code_exec",
+    "mockos.modules.corpus",
+]
+
+# 4.evaluation: allowed edges -> agents
+[[tool.importlinter.contracts]]
+id = "edges-evaluation"
+name = "evaluation: only allowed module edges"
+type = "forbidden"
+source_modules = ["mockos.modules.evaluation"]
+forbidden_modules = [
+    "mockos.modules.identity",
+    "mockos.modules.interview",
+    "mockos.modules.voice",
+    "mockos.modules.code_exec",
+    "mockos.modules.corpus",
+]
+
+# 4.code_exec: allowed edges -> (none)
+[[tool.importlinter.contracts]]
+id = "edges-code_exec"
+name = "code_exec: only allowed module edges"
+type = "forbidden"
+source_modules = ["mockos.modules.code_exec"]
+forbidden_modules = [
+    "mockos.modules.identity",
+    "mockos.modules.interview",
+    "mockos.modules.voice",
+    "mockos.modules.agents",
+    "mockos.modules.evaluation",
+    "mockos.modules.corpus",
+]
+
+# 4.corpus: allowed edges -> agents
+[[tool.importlinter.contracts]]
+id = "edges-corpus"
+name = "corpus: only allowed module edges"
+type = "forbidden"
+source_modules = ["mockos.modules.corpus"]
+forbidden_modules = [
+    "mockos.modules.identity",
+    "mockos.modules.interview",
+    "mockos.modules.voice",
+    "mockos.modules.evaluation",
+    "mockos.modules.code_exec",
+]
+
+# 5.identity: persistence/providers never import other modules
+[[tool.importlinter.contracts]]
+id = "adapters-local-identity"
+name = "identity: persistence/providers stay inside the module"
+type = "forbidden"
+source_modules = ["mockos.modules.identity.persistence", "mockos.modules.identity.providers"]
+forbidden_modules = [
+    "mockos.modules.interview",
+    "mockos.modules.voice",
+    "mockos.modules.agents",
+    "mockos.modules.evaluation",
+    "mockos.modules.code_exec",
+    "mockos.modules.corpus",
+]
+allow_indirect_imports = true
+
+# 5.interview: persistence/providers never import other modules
+[[tool.importlinter.contracts]]
+id = "adapters-local-interview"
+name = "interview: persistence/providers stay inside the module"
+type = "forbidden"
+source_modules = ["mockos.modules.interview.persistence", "mockos.modules.interview.providers"]
+forbidden_modules = [
+    "mockos.modules.identity",
+    "mockos.modules.voice",
+    "mockos.modules.agents",
+    "mockos.modules.evaluation",
+    "mockos.modules.code_exec",
+    "mockos.modules.corpus",
+]
+allow_indirect_imports = true
+
+# 5.voice: persistence/providers never import other modules
+[[tool.importlinter.contracts]]
+id = "adapters-local-voice"
+name = "voice: persistence/providers stay inside the module"
+type = "forbidden"
+source_modules = ["mockos.modules.voice.persistence", "mockos.modules.voice.providers"]
+forbidden_modules = [
+    "mockos.modules.identity",
+    "mockos.modules.interview",
+    "mockos.modules.agents",
+    "mockos.modules.evaluation",
+    "mockos.modules.code_exec",
+    "mockos.modules.corpus",
+]
+allow_indirect_imports = true
+
+# 5.agents: persistence/providers never import other modules
+[[tool.importlinter.contracts]]
+id = "adapters-local-agents"
+name = "agents: persistence/providers stay inside the module"
+type = "forbidden"
+source_modules = ["mockos.modules.agents.persistence", "mockos.modules.agents.providers"]
+forbidden_modules = [
+    "mockos.modules.identity",
+    "mockos.modules.interview",
+    "mockos.modules.voice",
+    "mockos.modules.evaluation",
+    "mockos.modules.code_exec",
+    "mockos.modules.corpus",
+]
+allow_indirect_imports = true
+
+# 5.evaluation: persistence/providers never import other modules
+[[tool.importlinter.contracts]]
+id = "adapters-local-evaluation"
+name = "evaluation: persistence/providers stay inside the module"
+type = "forbidden"
+source_modules = ["mockos.modules.evaluation.persistence", "mockos.modules.evaluation.providers"]
+forbidden_modules = [
+    "mockos.modules.identity",
+    "mockos.modules.interview",
+    "mockos.modules.voice",
+    "mockos.modules.agents",
+    "mockos.modules.code_exec",
+    "mockos.modules.corpus",
+]
+allow_indirect_imports = true
+
+# 5.code_exec: persistence/providers never import other modules
+[[tool.importlinter.contracts]]
+id = "adapters-local-code_exec"
+name = "code_exec: persistence/providers stay inside the module"
+type = "forbidden"
+source_modules = ["mockos.modules.code_exec.persistence", "mockos.modules.code_exec.providers"]
+forbidden_modules = [
+    "mockos.modules.identity",
+    "mockos.modules.interview",
+    "mockos.modules.voice",
+    "mockos.modules.agents",
+    "mockos.modules.evaluation",
+    "mockos.modules.corpus",
+]
+allow_indirect_imports = true
+
+# 5.corpus: persistence/providers never import other modules
+[[tool.importlinter.contracts]]
+id = "adapters-local-corpus"
+name = "corpus: persistence/providers stay inside the module"
+type = "forbidden"
+source_modules = ["mockos.modules.corpus.persistence", "mockos.modules.corpus.providers"]
+forbidden_modules = [
+    "mockos.modules.identity",
+    "mockos.modules.interview",
+    "mockos.modules.voice",
+    "mockos.modules.agents",
+    "mockos.modules.evaluation",
+    "mockos.modules.code_exec",
+]
+allow_indirect_imports = true

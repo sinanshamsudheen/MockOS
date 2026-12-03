@@ -1,0 +1,6 @@
+# Local-only overrides: hot reload with the source mounted.
+services:
+  server:
+    command: ["uvicorn", "mockos.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "/app/src"]
+    volumes:
+      - ./server/src:/app/src:ro
