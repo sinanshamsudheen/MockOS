@@ -79,6 +79,7 @@ class ScrubbedQA(_Value):
     question: str
     answer: str
     quality: float | None = None
+    round_type: str | None = None
 
 
 class SessionDerivedDraft(_Value):

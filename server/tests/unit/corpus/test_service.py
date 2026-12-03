@@ -522,3 +522,30 @@ async def test_stranded_pending_row_can_be_decided() -> None:
     stranded = await h.contributions.create(USER, "tcs-nqt", "dsa", RAW)
     rejected = await h.service.decide_contribution(USER, stranded.id, "reject")
     assert rejected.status is ContributionStatus.REJECTED
+
+
+async def test_session_questions_keep_their_round_type() -> None:
+    """FR-CORP-2/FR-CORP-5: session-derived questions are stored under the interview's round
+    type (so retrieval by round finds them); unknown/missing round types fall back."""
+    h = Harness(agents=FakeAgents(scrub_map={}))
+    await h.seed_companies()
+    await h.service.ingest_session(
+        SessionIngestRequest(
+            company_slug="tcs-nqt",
+            branch=Branch.CS,
+            qa_pairs=[
+                QAPair(
+                    question="How would you detect a cycle in a linked list?",
+                    answer="Two pointers.",
+                    round_type="dsa",
+                ),
+                QAPair(
+                    question="Tell me about a time you disagreed with a teammate.",
+                    answer="In my final-year project...",
+                ),
+            ],
+            verified=False,
+        )
+    )
+    rounds = sorted(q.round_type for q, _ in h.questions.rows.values())
+    assert rounds == ["dsa", "general"]

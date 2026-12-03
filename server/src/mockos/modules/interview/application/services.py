@@ -1369,13 +1369,33 @@ def _summarise_submission(sub: SubmissionSummary) -> str:
 def _qa_pairs(segments: Sequence[TranscriptRow], quality: dict[int, float]) -> list[QAPair]:
     pairs: list[QAPair] = []
     question: str | None = None
+    question_phase: Phase | None = None
     for row in segments:
         if row.speaker == Speaker.CANDIDATE:
             if question is not None and not row.interrupted:
                 pairs.append(
-                    QAPair(question=question, answer=row.text, quality=quality.get(row.seq))
+                    QAPair(
+                        question=question,
+                        answer=row.text,
+                        quality=quality.get(row.seq),
+                        round_type=_PHASE_ROUND_TYPE.get(question_phase),
+                    )
                 )
             question = None
         else:
             question = row.text
+            question_phase = row.phase
     return pairs
+
+
+#: Interview phase of the agent question -> corpus round type (RAG.md §1).
+_PHASE_ROUND_TYPE: dict[Phase | None, str] = {
+    Phase.INTRO: "hr",
+    Phase.HR: "hr",
+    Phase.CLOSING: "hr",
+    Phase.DSA: "dsa",
+    Phase.CODING: "dsa",
+    Phase.SYSTEM_DESIGN: "system_design",
+    Phase.APTITUDE: "aptitude",
+    Phase.CORE: "core",
+}

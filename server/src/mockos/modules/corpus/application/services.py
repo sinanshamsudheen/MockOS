@@ -138,7 +138,7 @@ class CorpusService:
             QuestionDraft(
                 company_slug=company,
                 branch=request.branch,
-                round_type=SESSION_ROUND_TYPE,
+                round_type=_session_round_type(qa.round_type),
                 topic=SESSION_TOPIC,
                 difficulty=SESSION_DIFFICULTY,
                 prompt=qa.question,
@@ -340,6 +340,7 @@ class CorpusService:
             question=await self._ingestor.scrub(qa.question),
             answer=await self._ingestor.scrub(qa.answer),
             quality=qa.quality,
+            round_type=qa.round_type,
         )
 
     async def _known_company_or_none(self, slug: str | None) -> str | None:
@@ -379,6 +380,16 @@ def _public_company(company: CompanyData) -> Company:
         tracks=list(company.tracks),
         profile=CompanyProfile.model_validate(company.profile.model_dump()),
     )
+
+
+def _session_round_type(raw: str | None) -> str:
+    """Round type for a session-derived question; falls back to the generic bucket."""
+    if not raw:
+        return SESSION_ROUND_TYPE
+    try:
+        return normalise.round_type(raw)
+    except ValueError:
+        return SESSION_ROUND_TYPE
 
 
 def _normalised(fn: Callable[[str], str], raw: str) -> str:

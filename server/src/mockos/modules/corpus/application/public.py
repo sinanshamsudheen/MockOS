@@ -64,6 +64,7 @@ class QAPair(_Dto):
     question: str
     answer: str
     quality: float | None = None
+    round_type: str | None = None  # e.g. dsa / hr / system_design (from the interview phase)
 
 
 class SessionIngestRequest(_Dto):
