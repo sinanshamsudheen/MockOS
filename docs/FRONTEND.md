@@ -8,17 +8,17 @@ Next.js (App Router) + TypeScript on Cloudflare Workers. Structure and boundary 
 |---|---|---|
 | `(marketing)` | Static / server components | Fast landing page |
 | `(auth)` | Server + client | Supabase auth callback route handler |
-| `(app)/dashboard`, `reports`, `onboarding` | Server shell + client data via TanStack Query | Auth-guarded by middleware (Supabase session cookie via `@supabase/ssr`) |
+| `(app)/dashboard`, `reports`, `onboarding` | Server shell + client data via TanStack Query | Auth-guarded by `src/proxy.ts` (Next 16 renamed `middleware` → `proxy`; Supabase session cookie via `@supabase/ssr`) |
 | `(app)/interview/[sessionId]` | **Client-only** (`next/dynamic`, `ssr: false`) | WebGL, WebRTC, Web Audio |
 | `share/[token]` | Server-rendered, public | No auth |
 
-Deploy with **vinext** to Cloudflare Workers (`wrangler deploy`). ⚠ VERIFY: if vinext lacks a feature we use, switch to `@opennextjs/cloudflare` and record in DECISIONS.md. Avoid Node-only APIs in middleware.
+Deploy with **vinext** to Cloudflare Workers. Verified on setup (vinext 1.4, Next 16.5): `pnpm build` = `vite build` (vinext + `@cloudflare/vite-plugin` + `@tailwindcss/vite` in `vite.config.ts`), output `dist/`; `pnpm cf:deploy` = `vinext-cloudflare deploy --config dist/server/wrangler.json`; `pnpm dev` = `vite dev`. `next` stays installed for types/`next/*` APIs only. vinext supports `proxy.ts`. Keep `cacheComponents` off (partially implemented in vinext). Fallback if a needed feature breaks: `@opennextjs/cloudflare` (record in DECISIONS.md). Avoid Node-only APIs in `proxy.ts`.
 
-Env (`NEXT_PUBLIC_*` only for public values): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_API_BASE_URL`.
+Env (`NEXT_PUBLIC_*` only for public values, validated in `src/lib/env.ts`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_API_BASE_URL`, plus two dev/test switches: `NEXT_PUBLIC_API_MOCKING=enabled` (MSW in the browser with Kubb faker handlers + `src/mocks/scenarios/*`) and `NEXT_PUBLIC_VOICE_TRANSPORT=fake` (scripted fake Pipecat transport). Neither is a secret.
 
 ## 2. Data layer
 
-- **Server state:** Kubb-generated TanStack Query hooks (`src/gen`). The custom fetch client in `src/lib/http.ts` attaches `Authorization: Bearer <access_token>` from the Supabase session and maps problem+json errors to a typed `ApiError` with `code`.
+- **Server state:** Kubb-generated TanStack Query hooks (`src/gen/api`; realtime types in `src/gen/realtime.ts`). The custom fetch client in `src/lib/http.ts` attaches `Authorization: Bearer <access_token>` from the Supabase session and maps problem+json errors to a typed `ApiError` with `code`.
 - **Client state (Zustand):**
 
 | Store | Fields | Updated by |
