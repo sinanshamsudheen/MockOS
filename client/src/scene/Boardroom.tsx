@@ -12,14 +12,19 @@ import { CAMERA_FOV, CANDIDATE_EYE, DPR_RANGE } from "./config";
 import { Lighting } from "./Lighting";
 import { NamePlate } from "./NamePlate";
 import { Room } from "./Room";
+import { SceneReady } from "./SceneReady";
 
-export type BoardroomProps = { className?: string };
+export type BoardroomProps = {
+  className?: string;
+  /** Called once when every avatar GLB has loaded (drives RTVI `client.ready`). */
+  onReady?: () => void;
+};
 
 /**
  * The interview boardroom: three panellists on the far arc of a round table, the candidate at the
  * near end (FR-UI-1). Client-only; load it with next/dynamic({ ssr: false }).
  */
-export function Boardroom({ className }: BoardroomProps) {
+export function Boardroom({ className, onReady }: BoardroomProps) {
   const [dpr, setDpr] = useState<[number, number]>(DPR_RANGE.full);
 
   return (
@@ -46,6 +51,7 @@ export function Boardroom({ className }: BoardroomProps) {
           {AGENT_IDS.map((agent) => (
             <Avatar key={agent} agentId={agent} />
           ))}
+          <SceneReady onReady={onReady} />
         </Suspense>
         {AGENT_IDS.map((agent) => (
           <NamePlate key={agent} agentId={agent} />
