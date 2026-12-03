@@ -11,3 +11,5 @@ htmlcov/
 !.env.example
 tests/evals/results/
 latency_report.md
+live_latency_report.md
+**/live_latency_report.md
