@@ -6,25 +6,28 @@ This folder is the **source of truth** for humans and coding agents. If code and
 
 ## Reading order (coding agents: read 1–5 before writing any code)
 
-| # | File | What it answers |
-|---|------|-----------------|
-| 1 | [PRD.md](PRD.md) | What we are building and why. Features, modes, success metrics, non-goals. |
-| 2 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the system fits together. Runtime model, data flows, failure handling. |
-| 3 | [TECH_STACK.md](TECH_STACK.md) | Every library/service we use, why, and what we rejected. |
-| 4 | [REPO_STRUCTURE.md](REPO_STRUCTURE.md) | Folder layout, the strict modular-monolith layer rules, import contracts. |
-| 5 | [CODING_STANDARDS.md](CODING_STANDARDS.md) | Conventions, tooling, and hard rules for anyone (or any agent) writing code. |
-| 6 | [VOICE_PIPELINE.md](VOICE_PIPELINE.md) | Pipecat pipeline, Deepgram Flux turn-taking, speculation, barge-in, latency budget. |
-| 7 | [AI_AGENTS.md](AI_AGENTS.md) | Interviewer personas, routing rules, prompts, Silent Evaluator schemas, evals. |
-| 8 | [DATABASE.md](DATABASE.md) | Postgres (Supabase) schema, migrations, pgvector, retention. |
-| 9 | [API.md](API.md) | REST endpoints and realtime (RTVI) message contracts. |
-| 10 | [FRONTEND.md](FRONTEND.md) | Next.js app, 3D boardroom, avatars, state, generated API client, VR readiness. |
-| 11 | [CODE_EXECUTION.md](CODE_EXECUTION.md) | Piston sandbox, problem format, hidden tests, result injection. |
-| 12 | [RAG.md](RAG.md) | Question corpus, ingestion, embeddings, retrieval. |
-| 13 | [SECURITY.md](SECURITY.md) | Auth, secrets, sandboxing, prompt injection, privacy/consent. |
-| 14 | [INFRASTRUCTURE.md](INFRASTRUCTURE.md) | Terragrunt/OpenTofu IaC, AWS, Cloudflare, CI/CD, secrets. |
-| 15 | [TESTING.md](TESTING.md) | Test strategy, latency benchmarks, persona evals. |
-| 16 | [ROADMAP.md](ROADMAP.md) | 8-month phased plan with hard gates. |
-| 17 | [DECISIONS.md](DECISIONS.md) | Architecture Decision Records (why things are the way they are). |
+
+| #   | File                                                                                                                                                                        | What it answers                                                                     |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| 1   | [PRD.md](PRD.md)                                                                                                                                                            | What we are building and why. Features, modes, success metrics, non-goals.          |
+| 2   | [ARCHITECTURE.md](ARCHITECTURE.md)                                                                                                                                          | How the system fits together. Runtime model, data flows, failure handling.          |
+| 3   | [TECH\_STACK.md](TECH_STACK.md)                                                                                                                                             | Every library/service we use, why, and what we rejected.                            |
+| 4   | [REPO\_STRUCTURE.md](REPO_STRUCTURE.md)                                                                                                                                     | Folder layout, the strict modular-monolith layer rules, import contracts.           |
+| 5   | [CODING\_STANDARDS.md](CODING_STANDARDS.md)                                                                                                                                 | Conventions, tooling, and hard rules for anyone (or any agent) writing code.        |
+| 6   | [VOICE\_PIPELINE.md](VOICE_PIPELINE.md)                                                                                                                                     | Pipecat pipeline, Deepgram Flux turn-taking, speculation, barge-in, latency budget. |
+| 7   | [AI\_AGENTS.md](AI_AGENTS.md)                                                                                                                                               | Interviewer personas, routing rules, prompts, Silent Evaluator schemas, evals.      |
+| 8   | [DATABASE.md](DATABASE.md)                                                                                                                                                  | Postgres (Supabase) schema, migrations, pgvector, retention.                        |
+| 9   | [API.md](API.md)                                                                                                                                                            | REST endpoints and realtime (RTVI) message contracts.                               |
+| 10  | [FRONTEND.md](FRONTEND.md)                                                                                                                                                  | Next.js app, 3D boardroom, avatars, state, generated API client, VR readiness.      |
+| 11  | [CODE\_EXECUTION.md](CODE_EXECUTION.md)                                                                                                                                     | Piston sandbox, problem format, hidden tests, result injection.                     |
+| 12  | [RAG.md](RAG.md)                                                                                                                                                            | Question corpus, ingestion, embeddings, retrieval.                                  |
+| 13  | [SECURITY.md](SECURITY.md)                                                                                                                                                  | Auth, secrets, sandboxing, prompt injection, privacy/consent.                       |
+| 14  | [INFRASTRUCTURE.md](INFRASTRUCTURE.md)                                                                                                                                      | Terragrunt/OpenTofu IaC, AWS, Cloudflare, CI/CD, secrets.                           |
+| 15  | [TESTING.md](TESTING.md)                                                                                                                                                    | Test strategy, latency benchmarks, persona evals.                                   |
+| 16  | [ROADMAP.md](ROADMAP.md)                                                                                                                                                    | 8-month phased plan with hard gates.                                                |
+| 17  | [DECISIONS.md](DECISIONS.md)                                                                                                                                                | Architecture Decision Records (why things are the way they are).                    |
+| 10b | [DESIGN.md](http://DESIGN.md)                                                                                                                                               | Visual design system (Linear-based, with MockOS overrides): colors, type, spacing, components. |                                                                                 |
+
 
 ## Project facts at a glance
 
