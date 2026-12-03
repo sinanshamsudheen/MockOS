@@ -1,0 +1,142 @@
+# API Contracts
+
+Base URL: `https://api.<domain>/api/v1`. All JSON. OpenAPI served at `/openapi.json` (consumed by Kubb). Interactive docs at `/docs` in local env only.
+
+## 1. Conventions
+
+- **Auth:** `Authorization: Bearer <supabase_access_token>` on every endpoint except those marked *public*. Verified via Supabase JWKS (`shared/auth.py`). `sub` → `user_id`.
+- **Errors:** RFC 9457 problem details:
+  ```json
+  { "type": "https://mockos.dev/errors/capacity_full", "title": "All interview rooms are busy",
+    "status": 503, "code": "capacity_full", "detail": "...", "retry_after_s": 60 }
+  ```
+  `code` is a stable machine-readable string; the client switches on it.
+- **IDs:** UUID strings. **Times:** ISO-8601 UTC for wall-clock; integer `*_ms` for session-relative.
+- **Pagination:** `?limit=20&cursor=<opaque>` → `{ items: [...], next_cursor: string | null }`.
+- **Operation IDs:** `<module>_<verb>_<noun>` (e.g. `interview_create_session`) so Kubb hook names are stable.
+- **Versioning:** path prefix `/api/v1`. Breaking changes → `/api/v2` router.
+
+## 2. Endpoints
+
+### identity
+| Method | Path | Description |
+|---|---|---|
+| GET | `/me` | Profile + onboarding status + access window |
+| PUT | `/me/profile` | Create/update profile (onboarding) |
+| PUT | `/me/consent` | `{corpus_consent: bool}` |
+| POST | `/me/resume` | multipart PDF ≤ 2 MB → `{resume_id, parse_status}` |
+| GET | `/me/resume` | Latest parsed resume |
+| DELETE | `/me/resume` | Delete resume file + parsed data |
+| DELETE | `/me` | Delete account and all data (requires `{confirm: "DELETE"}`) |
+| POST | `/gift-codes/redeem` | `{code}` → extends `access_until` |
+
+### interview
+| Method | Path | Description |
+|---|---|---|
+| GET | `/modes` | Available modes, companies, branches, durations (*public*) |
+| POST | `/sessions` | `{mode, company_slug?, branch, focus_topic?}` → `{session_id, ice_servers, expires_at}`. Errors: `capacity_full` (503), `session_already_active` (409), `access_expired` (403) |
+| POST | `/sessions/{id}/webrtc/offer` | SDP offer → SDP answer (starts pipeline) |
+| PATCH | `/sessions/{id}/webrtc/offer` | ICE candidates (if used by Pipecat version) |
+| POST | `/sessions/{id}/end` | End session gracefully → triggers report |
+| POST | `/sessions/{id}/resume` | Resume an `interrupted` session from checkpoint |
+| GET | `/sessions` | List own sessions (paginated) |
+| GET | `/sessions/{id}` | Session detail (status, mode, timings) |
+| GET | `/sessions/{id}/transcript` | Full transcript (post-session) |
+| DELETE | `/sessions/{id}` | Delete session and derived data |
+
+### code_exec
+| Method | Path | Description |
+|---|---|---|
+| GET | `/sessions/{id}/problem` | Current problem (statement, starter code, visible samples) |
+| POST | `/sessions/{id}/code/run` | `{language, source}` → visible samples result |
+| POST | `/sessions/{id}/code/submit` | `{language, source}` → hidden tests result; also injected into interview |
+| GET | `/languages` | Supported languages + versions (*public*) |
+
+Both run/submit return immediately with `{submission_id, status: "queued"}` if execution exceeds 1.5 s; final result arrives via RTVI `code.result` and `GET /submissions/{id}`.
+
+### evaluation
+| Method | Path | Description |
+|---|---|---|
+| GET | `/reports/{session_id}` | `{status, metrics, radar, moment_of_loss, narrative, annotated_transcript}` |
+| GET | `/reports/{session_id}/ghost` | `{transcript, thought_events}` for Ghost Mode |
+| POST | `/reports/{session_id}/share` | Create share token → `{url}` |
+| DELETE | `/reports/{session_id}/share` | Revoke share |
+| GET | `/share/{token}` | Read-only report (*public*, rate-limited, no PII beyond first name) |
+
+### corpus
+| Method | Path | Description |
+|---|---|---|
+| POST | `/contributions` | `{company_slug, round_type, raw_text}` → `{contribution_id, status, gift_code?}` |
+| GET | `/contributions` | Own contributions |
+| GET | `/admin/contributions?status=needs_review` | Admin |
+| POST | `/admin/contributions/{id}/decision` | Admin: accept/reject |
+| GET/PUT | `/admin/questions…` | Admin: question bank CRUD |
+
+### ops
+| Method | Path | Description |
+|---|---|---|
+| GET | `/healthz` | Liveness (*public*) |
+| GET | `/readyz` | DB + Piston reachable (*public*, no details) |
+| GET | `/admin/latency` | Aggregated latency stats (admin) |
+
+## 3. Realtime messages (RTVI)
+
+Sent over the WebRTC data channel using Pipecat RTVI. Custom messages use RTVI **server messages** with a `type` discriminator. Pydantic models in `voice/api/realtime_schemas.py` are the source of truth; a JSON Schema export (`server/schemas/realtime.json`) is generated in CI and turned into TS types for the client (`client/src/gen/realtime.ts`) — keep them in sync automatically, never by hand.
+
+### Server → client
+
+```ts
+type ServerMessage =
+  | { type: "agent.state"; agent: "technical" | "hr" | "stress"; pose: Pose; speaking: boolean; ts_ms: number }
+  | { type: "phase.change"; phase: Phase; ends_at_ms: number; ts_ms: number }
+  | { type: "metrics.update"; confidence: number; clarity: number; technical_accuracy: number; ts_ms: number }
+  | { type: "code.open"; problem_id: string; ts_ms: number }
+  | { type: "code.result"; submission_id: string; kind: "run" | "submit"; passed: number; total: number;
+      failing: string[]; status: "ok" | "compile_error" | "runtime_error" | "timeout" | "execution_failed"; ts_ms: number }
+  | { type: "session.notice"; level: "info" | "warning" | "error"; code: NoticeCode; message: string }
+  | { type: "tts.fallback"; agent: AgentId; text: string }
+  | { type: "session.ending"; reason: "time_limit" | "user" | "error"; in_ms: number };
+
+type Pose = "idle" | "thinking" | "skeptical" | "impressed" | "aggressive" | "engaged" | "concerned";
+type NoticeCode = "stt_unavailable" | "stt_reconnecting" | "tts_fallback" | "llm_unavailable"
+                | "db_degraded" | "code_exec_slow" | "reconnecting";
+```
+
+### Client → server
+
+```ts
+type ClientMessage =
+  | { type: "client.ready" }                        // scene + audio ready; server starts intro
+  | { type: "editor.focus"; focused: boolean }      // suppresses stress interrupts while typing
+  | { type: "candidate.request_repeat" }            // "could you repeat that?" button
+  | { type: "candidate.end_session" };
+```
+
+Standard RTVI events used as-is: user/bot transcription (captions), bot started/stopped speaking (lip-sync gating), user started/stopped speaking.
+
+## 4. Kubb setup (client)
+
+```ts
+// client/kubb.config.ts
+import { defineConfig } from "@kubb/core";
+import { pluginOas } from "@kubb/plugin-oas";
+import { pluginTs } from "@kubb/plugin-ts";
+import { pluginZod } from "@kubb/plugin-zod";
+import { pluginClient } from "@kubb/plugin-client";
+import { pluginReactQuery } from "@kubb/plugin-react-query";
+
+export default defineConfig({
+  input: { path: process.env.OPENAPI_URL ?? "../server/openapi.json" },
+  output: { path: "./src/gen", clean: true },
+  plugins: [
+    pluginOas(),
+    pluginTs(),
+    pluginZod(),
+    pluginClient({ importPath: "@/lib/http" }),   // our fetch client injecting the Supabase token
+    pluginReactQuery(),
+  ],
+});
+```
+⚠ VERIFY plugin names/options against the installed Kubb version.
+
+CI exports `server/openapi.json` (via a small script that imports the app and dumps `app.openapi()`), commits nothing, and `client-ci` fails if regenerating `src/gen` produces a diff.
