@@ -139,4 +139,22 @@ export default defineConfig({
 ```
 ⚠ VERIFY plugin names/options against the installed Kubb version.
 
-CI exports `server/openapi.json` (via a small script that imports the app and dumps `app.openapi()`), commits nothing, and `client-ci` fails if regenerating `src/gen` produces a diff.
+**The contract files are committed** (since `feat(contract): api v1`):
+
+- `server/openapi.json` — FastAPI OpenAPI (operation IDs = handler names, `<module>_<verb>_<noun>`; errors documented as `application/problem+json` with the `Problem` schema).
+- `server/schemas/realtime.json` — JSON Schema (draft 2020-12) whose `$defs.ServerMessage` / `$defs.ClientMessage` are the discriminated (`type`) RTVI unions.
+
+Both are produced by `cd server && uv run python scripts/export_contracts.py` (no env vars or network needed). `server-ci` re-exports and fails on any diff (and `tests/unit/contract` asserts the committed files equal a fresh export), so every API change MUST re-export in the same commit. After v1, change them **additively only**; a breaking change needs `/api/v2`. `client-ci` regenerates `src/gen` from the committed `server/openapi.json` and fails if that produces a diff.
+
+### 4.1 Realtime wire format (Pipecat 1.17 RTVI)
+
+- Server → client: `{"label": "rtvi-ai", "type": "server-message", "data": <ServerMessage>}`.
+- Client → server: `{"label": "rtvi-ai", "type": "client-message", "id": "<id>", "data": {"t": "<ClientMessage.type>", "d": {<remaining fields>}}}` — i.e. `client.sendClientMessage("editor.focus", {focused: true})`.
+
+### 4.2 Contract notes (v1)
+
+- WebRTC signaling routes live in the `voice` module (`voice_create_webrtc_offer`, `voice_add_ice_candidates`); bodies mirror Pipecat's `SmallWebRTCRequest` / `SmallWebRTCPatchRequest` (snake_case `pc_id`, `restart_pc`, `request_data`, `sdp_mid`, `sdp_mline_index`).
+- `code/run` and `code/submit` always return `200` with a `SubmissionResponse`; `status` is `queued`/`running` when execution exceeds 1.5 s.
+- `POST /sessions` may also return `429 daily_limit_reached` (SECURITY.md §3) and `503 maintenance` when `MAINTENANCE_MODE` is on.
+- Admin question bank CRUD: `GET/POST /admin/questions`, `GET/PUT/DELETE /admin/questions/{id}`.
+- Ops: `GET /admin/sessions/active-count` (deploy guard, INFRASTRUCTURE.md §4).

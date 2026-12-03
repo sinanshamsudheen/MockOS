@@ -1,4 +1,4 @@
-"""HTTP routes for the agents module."""
+"""agents exposes no HTTP routes (personas/prompts are internal)."""
 
 from __future__ import annotations
 

@@ -234,6 +234,22 @@ corpus.session_derived (
 )
 ```
 
+### 3.6 Additions made during implementation (baseline migration `0001`)
+
+| Table | Change | Why |
+|---|---|---|
+| `app.profiles` | `adult_confirmed_at timestamptz`, `last_seen_at timestamptz` | 18+ confirmation (SECURITY.md §7); resume auto-delete 180 days after last login (§6) |
+| `app.reports` | `annotated_transcript jsonb` | Snapshot written at generation time so report/Ghost/share reads never cross into `interview` tables |
+| `app.code_submissions` | `status app.submission_status` (`queued, running, ok, compile_error, runtime_error, timeout, execution_failed`) | CODE_EXECUTION.md §3 inserts a pending row and polls `GET /submissions/{id}` |
+| `app.coding_problems` | `checker text default 'exact'` | Per-problem checker (`exact`/`tokens`/`float(1e-6)`/`unordered_lines`) |
+| `app.session_problems` | new: `(session_id PK → interview_sessions, problem_id → coding_problems, assigned_at)` | Which problem a session's coding phase uses |
+| `corpus.questions` | `frequency integer default 1` | Dedupe merges bump frequency (RAG.md §3) |
+| `corpus.contributions` | `gift_code text` | Return the issued code in `GET /contributions` |
+| `corpus.question_exposures` | new: `(user_id → auth.users ON DELETE CASCADE, question_id → questions, asked_at)` | "Exclude questions asked to this user in the last 30 days" (RAG.md §4) |
+| enums | `app.phase` adds `aptitude`, `core`; `app.agent_id` includes `evaluator` | Company/Branch mode phases; evaluator thought events |
+
+On a plain Postgres (CI testcontainer, local compose) the migration creates a stub `auth.users (id uuid)` marked with the table comment `mockos-local-stub` and NOLOGIN `anon`/`authenticated` roles; `downgrade` drops only that marked stub, never a real Supabase `auth` schema.
+
 ## 4. Migrations
 
 - Alembic in `server/migrations/`. First migration: `CREATE EXTENSION IF NOT EXISTS vector;`, schemas, enums, RLS enable + revoke grants.

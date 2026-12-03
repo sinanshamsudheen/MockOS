@@ -72,6 +72,7 @@ known-first-party = ["mockos"]
 
 [tool.ty.environment]
 python-version = "3.13"
+extra-paths = ["scripts"]
 
 [tool.ty.src]
 include = ["src", "tests", "migrations", "scripts"]
