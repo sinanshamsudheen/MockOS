@@ -32,7 +32,8 @@ class PipecatSessionRuntime:
         self._runner = WorkerRunner(handle_sigint=False)
 
     async def run(self) -> None:
-        await self._runner.run(self._worker, auto_end=False)
+        await self._runner.add_workers(self._worker)
+        await self._runner.run(auto_end=False)
 
     async def queue(self, frame: Frame) -> None:
         """Push a control frame from the start of the pipeline (retries, fallbacks)."""
