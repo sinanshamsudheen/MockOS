@@ -230,5 +230,16 @@
   }
 }
 
-/* Reduced motion: components use Tailwind motion-safe:/motion-reduce: variants and the
-   usePrefersReducedMotion() hook (lib/motion.ts) for JS/three.js animation. */
+/* Reduced motion: app components use Tailwind motion-safe:/motion-reduce: variants and the
+   usePrefersReducedMotion() hook (lib/motion.ts) for JS/three.js animation. Radix/shadcn overlays
+   animate through tw-animate-css on data-state, which those variants cannot out-specify, so the
+   catch-all below covers them and the pulse/spin loaders (docs/FRONTEND.md §10). */
+@media (prefers-reduced-motion: reduce) {
+  [data-state],
+  .animate-in,
+  .animate-out,
+  .animate-pulse,
+  .animate-spin {
+    animation: none;
+  }
+}

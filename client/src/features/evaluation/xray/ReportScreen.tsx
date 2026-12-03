@@ -16,7 +16,7 @@ type Props = { sessionId: string };
 
 type JobState = ReportResponse["status"];
 
-function isInProgress(status: JobState | undefined): boolean {
+export function isInProgress(status: JobState | undefined): boolean {
   return status === undefined || status === "pending" || status === "running";
 }
 

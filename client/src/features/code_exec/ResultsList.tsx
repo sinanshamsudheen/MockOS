@@ -58,7 +58,7 @@ function outcomeOf(result: ResultView): Outcome {
 export function ResultsList({ result, evaluating }: ResultsListProps) {
   if (evaluating || (result !== null && !isFinalStatus(result.status))) {
     return (
-      <output aria-live="polite" className="flex items-center gap-2 text-body-sm text-ink-muted">
+      <output aria-live="polite" className="flex items-center gap-xs text-body-sm text-ink-muted">
         <LoaderCircle aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />
         Evaluating your code… you can keep editing and talking.
       </output>
@@ -75,8 +75,8 @@ export function ResultsList({ result, evaluating }: ResultsListProps) {
 
   const outcome = outcomeOf(result);
   return (
-    <section aria-label="Latest result" className="flex flex-col gap-2">
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
+    <section aria-label="Latest result" className="flex flex-col gap-xs">
+      <header className="flex flex-wrap items-center gap-x-sm gap-y-xxs">
         <span className="text-caption text-ink-subtle">{KIND_LABEL[result.kind]}</span>
         <span className={cn("flex items-center gap-1.5 text-body-sm font-medium", outcome.tone)}>
           {outcome.icon}
@@ -92,11 +92,11 @@ export function ResultsList({ result, evaluating }: ResultsListProps) {
       {result.failing.length > 0 ? (
         <div>
           <h3 className="text-caption text-ink-subtle">Failing tests</h3>
-          <ul aria-label="Failing tests" className="mt-1 flex flex-col gap-1">
+          <ul aria-label="Failing tests" className="mt-xxs flex flex-col gap-xxs">
             {result.failing.map((test) => (
               <li
                 key={test.name}
-                className="flex items-center justify-between gap-2 rounded-md border border-hairline px-2 py-1"
+                className="flex items-center justify-between gap-xs rounded-md border border-hairline px-xs py-xxs"
               >
                 <span className="font-mono text-mono text-ink">{test.name}</span>
                 {test.verdict ? (
@@ -109,7 +109,7 @@ export function ResultsList({ result, evaluating }: ResultsListProps) {
       ) : null}
 
       {result.compileOutput ? (
-        <pre className="max-h-24 overflow-auto rounded-md bg-surface-2 p-2 font-mono text-mono text-ink-muted whitespace-pre-wrap">
+        <pre className="max-h-24 overflow-auto rounded-md bg-surface-2 p-xs font-mono text-mono text-ink-muted whitespace-pre-wrap">
           {result.compileOutput}
         </pre>
       ) : null}

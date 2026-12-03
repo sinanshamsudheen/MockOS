@@ -41,6 +41,9 @@ const PHASE_LABELS = {
   closing: "Closing",
 } as const;
 
+/** Non-live states sit outside the full-bleed room, so they carry the app page padding themselves. */
+const STANDALONE = "mx-auto flex w-full max-w-content flex-col gap-md px-lg py-xl";
+
 /** Client-only room. Mounts the voice connection only once the session is live (ARCHITECTURE §2.3). */
 export function InterviewRoom(props: InterviewRoomProps) {
   const { sessionId } = props;
@@ -49,9 +52,17 @@ export function InterviewRoom(props: InterviewRoomProps) {
   if (detail.isPending) return <Skeleton className="h-dvh w-full" />;
   if (detail.isError || !detail.data) {
     return (
-      <Alert variant="destructive">
-        <AlertDescription>This interview could not be loaded.</AlertDescription>
-      </Alert>
+      <div className={STANDALONE}>
+        <Alert variant="destructive">
+          <AlertDescription>This interview could not be loaded.</AlertDescription>
+        </Alert>
+        <Link
+          href="/dashboard"
+          className="text-body-sm text-primary underline-offset-4 hover:underline"
+        >
+          Back to dashboard
+        </Link>
+      </div>
     );
   }
 
@@ -62,11 +73,13 @@ export function InterviewRoom(props: InterviewRoomProps) {
   if (status === "interrupted") return <ResumeGate {...props} />;
 
   return (
-    <Alert>
-      <AlertDescription>
-        This interview has ended. <Link href={`/reports/${sessionId}`}>View your report</Link>
-      </AlertDescription>
-    </Alert>
+    <div className={STANDALONE}>
+      <Alert>
+        <AlertDescription>
+          This interview has ended. <Link href={`/reports/${sessionId}`}>View your report</Link>
+        </AlertDescription>
+      </Alert>
+    </div>
   );
 }
 
@@ -83,8 +96,8 @@ function ResumeGate(props: InterviewRoomProps) {
   const busy = resume.isPending || end.isPending;
 
   return (
-    <div className="flex flex-col gap-md">
-      <h1 className="text-xl font-semibold text-ink">This interview was interrupted</h1>
+    <div className={STANDALONE}>
+      <h1 className="text-subhead font-semibold text-ink">This interview was interrupted</h1>
       <p className="text-ink-muted">
         You can pick up from the last checkpoint or end now and generate your report.
       </p>
@@ -149,6 +162,8 @@ function RoomChrome({ sessionId, scene, sidebar, codePanel }: RoomChromeProps) {
   const router = useRouter();
   const actions = useVoiceActions();
   const editorOpen = useEditorStore((s) => s.open);
+  const editorProblemId = useEditorStore((s) => s.problemId);
+  const openProblem = useEditorStore((s) => s.openProblem);
   const banners = useNoticeStore((s) => s.banners);
   const endSession = useInterviewEndSession({
     mutation: {
@@ -201,7 +216,7 @@ function RoomChrome({ sessionId, scene, sidebar, codePanel }: RoomChromeProps) {
         )}
         <Captions />
         <div className="flex flex-wrap items-center gap-sm">
-          <span className="text-sm text-ink-muted" aria-live="polite">
+          <span className="text-body-sm text-ink-muted" aria-live="polite">
             {actions.isMicEnabled ? "Microphone on" : "Microphone muted"}
           </span>
           <Button
@@ -214,6 +229,11 @@ function RoomChrome({ sessionId, scene, sidebar, codePanel }: RoomChromeProps) {
           <Button type="button" variant="outline" onClick={() => actions.requestRepeat()}>
             Repeat question
           </Button>
+          {codePanel && !editorOpen && editorProblemId ? (
+            <Button type="button" variant="outline" onClick={() => openProblem(editorProblemId)}>
+              Open code editor
+            </Button>
+          ) : null}
           <Button
             type="button"
             variant="destructive"
@@ -250,7 +270,7 @@ function PhaseCountdown({ endsAt }: { endsAt: number }) {
   const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
   const ss = String(seconds % 60).padStart(2, "0");
   return (
-    <time className="font-mono text-sm text-ink-muted" dateTime={`PT${seconds}S`}>
+    <time className="font-mono text-mono text-ink-muted" dateTime={`PT${seconds}S`}>
       {mm}:{ss} left
     </time>
   );
@@ -261,7 +281,7 @@ function EndingNotice() {
   const now = useNow();
   if (!ending) return null;
   const seconds = Math.max(0, Math.ceil((ending.at - now) / 1000));
-  return <output className="block text-sm text-warning">Session ends in {seconds}s</output>;
+  return <output className="block text-body-sm text-warning">Session ends in {seconds}s</output>;
 }
 
 /** Wall-clock tick for countdowns; once per second, never per frame. */

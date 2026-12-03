@@ -106,7 +106,7 @@ export function NewInterviewScreen() {
       <div className="flex flex-col gap-lg">
         <MicCheck onContinue={startInterview} />
         {create.isPending ? (
-          <p className="text-sm text-ink-muted">Starting your interview…</p>
+          <p className="text-body-sm text-ink-muted">Starting your interview…</p>
         ) : null}
         {error ? (
           <Alert variant="destructive">
@@ -127,7 +127,7 @@ export function NewInterviewScreen() {
 
   return (
     <div className="flex flex-col gap-lg">
-      <h1 className="text-xl font-semibold text-ink">Choose your interview</h1>
+      <h1 className="text-subhead font-semibold text-ink">Choose your interview</h1>
       <RadioGroup
         aria-label="Interview mode"
         value={mode}
@@ -142,7 +142,7 @@ export function NewInterviewScreen() {
             <RadioGroupItem value={m.mode} aria-label={m.label} className="mt-xs" />
             <Card className="flex-1 border-0 bg-transparent shadow-none">
               <CardHeader className="p-0">
-                <CardTitle className="text-base">{m.label}</CardTitle>
+                <CardTitle className="text-body">{m.label}</CardTitle>
                 <CardDescription>{describeMode(m)}</CardDescription>
               </CardHeader>
             </Card>
@@ -152,7 +152,7 @@ export function NewInterviewScreen() {
 
       {mode === "focus" && selected?.focus_topics ? (
         <fieldset className="flex flex-col gap-sm">
-          <legend className="text-sm font-medium text-ink">Topic</legend>
+          <legend className="text-body-sm font-medium text-ink">Topic</legend>
           <RadioGroup
             aria-label="Focus topic"
             value={focusTopic}
@@ -189,7 +189,7 @@ export function NewInterviewScreen() {
 
       {mode === "branch" ? (
         <fieldset className="flex flex-col gap-sm">
-          <legend className="text-sm font-medium text-ink">Branch</legend>
+          <legend className="text-body-sm font-medium text-ink">Branch</legend>
           <RadioGroup
             aria-label="Branch"
             value={branch}

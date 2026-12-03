@@ -23,6 +23,8 @@ test("smoke: login → dashboard → Focus session → boardroom → end → rep
 
   // Boardroom: three avatars (name plates) and captions from the fake transport.
   await expect(page.getByTestId("boardroom")).toBeVisible();
+  // The live room is full-viewport: its controls must be reachable without scrolling.
+  await expect(page.getByRole("button", { name: "End interview" })).toBeInViewport();
   await expect(page.locator('[data-testid^="name-plate-"]')).toHaveCount(3);
   const captions = page.getByTestId("captions");
   await expect(captions).toContainText("Welcome to the boardroom.");

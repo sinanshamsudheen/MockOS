@@ -153,7 +153,7 @@ function OpenCodePanel({ sessionId }: CodePanelProps) {
         aria-labelledby={titleId}
         className="flex h-full min-h-0 flex-col border-r border-hairline bg-surface-1"
       >
-        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-hairline px-4 py-3">
+        <header className="flex shrink-0 items-center justify-between gap-xs border-b border-hairline px-md py-sm">
           <div className="min-w-0">
             <h2 id={titleId} className="truncate text-body-sm font-medium text-ink">
               {problem?.title ?? "Coding round"}
@@ -166,7 +166,7 @@ function OpenCodePanel({ sessionId }: CodePanelProps) {
         </header>
 
         {problemQuery.isPending ? (
-          <div className="flex flex-col gap-2 p-4">
+          <div className="flex flex-col gap-xs p-md">
             <Skeleton className="h-4 w-2/3" />
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-4 w-5/6" />
@@ -174,7 +174,7 @@ function OpenCodePanel({ sessionId }: CodePanelProps) {
         ) : null}
 
         {problemQuery.isError ? (
-          <div className="p-4">
+          <div className="p-md">
             <Alert variant="destructive">
               <AlertDescription>
                 Could not load the problem.{" "}
@@ -188,16 +188,16 @@ function OpenCodePanel({ sessionId }: CodePanelProps) {
           <>
             <section
               aria-label="Problem statement"
-              className="max-h-[30%] shrink-0 overflow-y-auto border-b border-hairline px-4 py-3"
+              className="max-h-[30%] shrink-0 overflow-y-auto border-b border-hairline px-md py-sm"
             >
               <p className="whitespace-pre-wrap text-body-sm text-ink-muted">
                 {problem.statement_md}
               </p>
               {problem.samples.length > 0 ? (
-                <div className="mt-3 flex flex-col gap-2">
+                <div className="mt-sm flex flex-col gap-xs">
                   <h3 className="text-caption text-ink-subtle">Visible samples</h3>
                   {problem.samples.map((sample) => (
-                    <div key={sample.name} className="grid grid-cols-2 gap-2">
+                    <div key={sample.name} className="grid grid-cols-2 gap-xs">
                       <div>
                         <p className="text-caption text-ink-subtle">{sample.name} input</p>
                         <pre className="font-mono text-mono text-ink-muted whitespace-pre-wrap">
@@ -216,7 +216,7 @@ function OpenCodePanel({ sessionId }: CodePanelProps) {
               ) : null}
             </section>
 
-            <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-hairline px-4 py-2">
+            <div className="flex shrink-0 flex-wrap items-center gap-xs border-b border-hairline px-md py-xs">
               <label htmlFor={languageId} className="text-caption text-ink-subtle">
                 Language
               </label>
@@ -224,7 +224,7 @@ function OpenCodePanel({ sessionId }: CodePanelProps) {
                 id={languageId}
                 value={active}
                 onChange={(event) => selectLanguage(event.target.value)}
-                className="h-9 rounded-md border border-hairline bg-surface-2 px-2 text-body-sm text-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                className="h-9 rounded-md border border-hairline bg-surface-2 px-xs text-body-sm text-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
               >
                 {languageOptions.map((option) => (
                   <option key={option.language} value={option.language}>
@@ -232,7 +232,7 @@ function OpenCodePanel({ sessionId }: CodePanelProps) {
                   </option>
                 ))}
               </select>
-              <div className="ml-auto flex items-center gap-2">
+              <div className="ml-auto flex items-center gap-xs">
                 <Button
                   type="button"
                   variant="secondary"
@@ -261,10 +261,10 @@ function OpenCodePanel({ sessionId }: CodePanelProps) {
 
             <section
               aria-label="Results"
-              className="max-h-[30%] shrink-0 overflow-y-auto border-t border-hairline px-4 py-3"
+              className="max-h-[30%] shrink-0 overflow-y-auto border-t border-hairline px-md py-sm"
             >
               {error ? (
-                <Alert variant="destructive" className="mb-2">
+                <Alert variant="destructive" className="mb-xs">
                   <AlertDescription>
                     Could not run your code. {error.detail ?? error.message}
                   </AlertDescription>

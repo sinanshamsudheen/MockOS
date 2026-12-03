@@ -18,7 +18,7 @@ export function NamePlate({ agentId }: { agentId: AgentId }) {
       <div
         data-testid={`name-plate-${agentId}`}
         className={cn(
-          "flex min-w-32 flex-col items-center rounded-pill border bg-surface-2/90 px-3 py-1 text-center",
+          "flex min-w-32 flex-col items-center rounded-pill border bg-surface-2/90 px-sm py-xxs text-center",
           active ? "border-primary" : "border-hairline",
         )}
       >

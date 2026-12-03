@@ -143,7 +143,8 @@ Phase 4 stretch: viseme lip-sync from TTS word/phoneme timestamps (Cartesia time
 - Top: phase indicator + timer.
 - Right sidebar: Live Metrics (shadcn radial gauges: Confidence, Clarity, Technical Accuracy), collapsible.
 - Bottom: captions (last 2 lines, speaker-colored), mic state, "Repeat question", "End interview".
-- Coding phase: Monaco panel slides in from the left (40 % width); scene stays visible. Language picker, Run, Submit, results list with failing test names.
+- The live room is full-viewport: `AppShell` renders it without the top nav or page padding (`/interview/<id>`, not `/interview/new`), so the controls stay above the fold.
+- Coding phase: Monaco panel slides in from the left (40 % width); scene stays visible. Language picker, Run, Submit, results list with failing test names. Closing the panel keeps the problem; an "Open code editor" control reopens it while the problem is current.
 - Banners: `sonner` toasts for `session.notice`; persistent banner for degraded modes.
 - `tts.fallback`: speak text via `window.speechSynthesis`, drive lip-sync from a fake envelope.
 

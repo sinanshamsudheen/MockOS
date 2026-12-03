@@ -91,10 +91,10 @@ export function MicCheck({ onContinue }: MicCheckProps) {
 
   return (
     <section aria-labelledby="mic-check-heading" className="flex flex-col gap-md">
-      <h2 id="mic-check-heading" className="text-lg font-semibold text-ink">
+      <h2 id="mic-check-heading" className="text-body-lg font-semibold text-ink">
         Check your microphone
       </h2>
-      <p className="text-sm text-ink-muted">
+      <p className="text-body-sm text-ink-muted">
         Use headphones so the panel does not hear itself, and speak a sentence to test the level.
       </p>
 
@@ -106,7 +106,7 @@ export function MicCheck({ onContinue }: MicCheckProps) {
 
       {status === "ready" ? (
         <div className="flex flex-col gap-xs">
-          <p className="text-sm text-success">Microphone working.</p>
+          <p className="text-body-sm text-success">Microphone working.</p>
           <div className="h-2 w-full overflow-hidden rounded-pill bg-surface-2">
             <div
               ref={meterRef}
@@ -120,13 +120,13 @@ export function MicCheck({ onContinue }: MicCheckProps) {
       ) : null}
 
       {status === "denied" ? (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-body-sm text-danger">
           Microphone access was blocked. Allow it in your browser settings and reload this page.
         </p>
       ) : null}
 
       {status === "unavailable" ? (
-        <p role="alert" className="text-sm text-warning">
+        <p role="alert" className="text-body-sm text-warning">
           No usable microphone was found. You can continue, but the panel will not hear you.
         </p>
       ) : null}

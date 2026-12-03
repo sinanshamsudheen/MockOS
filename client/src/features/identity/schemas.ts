@@ -32,5 +32,7 @@ export type LoginFormValues = z.infer<typeof loginFormSchema>;
 
 /** Only same-origin relative paths may be used as the post-login destination. */
 export function safeNextPath(next: string | undefined): string {
-  return next?.startsWith("/") === true && !next.startsWith("//") ? next : "/dashboard";
+  return next?.startsWith("/") === true && !next.startsWith("//") && !next.startsWith("/\\")
+    ? next
+    : "/dashboard";
 }

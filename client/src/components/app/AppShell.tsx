@@ -25,6 +25,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     router.refresh();
   }
 
+  // The live room is a full-viewport surface with its own chrome (docs/FRONTEND.md §7); the nav
+  // and page padding would push its controls below the fold. /interview/new is setup, not the room.
+  if (/^\/interview\/[^/]+$/.test(pathname) && pathname !== "/interview/new") {
+    return <>{children}</>;
+  }
+
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-40 border-b border-hairline bg-canvas">

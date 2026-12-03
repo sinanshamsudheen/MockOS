@@ -30,7 +30,7 @@ export function Captions() {
       role="log"
       aria-live="polite"
       aria-label="Captions"
-      className="flex min-h-12 flex-col gap-xs text-sm text-ink"
+      className="flex min-h-12 flex-col gap-xs text-body-sm text-ink"
     >
       {lines.map((line) => (
         <p key={line.id}>

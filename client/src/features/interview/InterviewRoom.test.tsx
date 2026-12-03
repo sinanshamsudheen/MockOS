@@ -10,7 +10,7 @@ import { createSessionDetail } from "@/gen/api/mocks/createSessionDetail";
 import { env } from "@/lib/env";
 import { MOCK_SESSION_ID } from "@/mocks/fixtures";
 import { server } from "@/mocks/node";
-import { resetSessionStores, useNoticeStore } from "@/stores";
+import { resetSessionStores, useEditorStore, useNoticeStore } from "@/stores";
 import { renderWithQuery } from "@/test/render";
 import { InterviewRoom } from "./InterviewRoom";
 
@@ -48,6 +48,25 @@ describe("InterviewRoom", () => {
     expect(screen.getByRole("button", { name: "Repeat question" })).toBeInTheDocument();
     expect(screen.getByText("scene")).toBeInTheDocument();
     expect(screen.getByText("metrics")).toBeInTheDocument();
+  });
+
+  it("reopens a closed code panel while its problem is still current", async () => {
+    renderWithQuery(
+      <InterviewRoom
+        sessionId={MOCK_SESSION_ID}
+        scene={<div>scene</div>}
+        codePanel={<div>code panel</div>}
+      />,
+    );
+    await screen.findByTestId("captions");
+    act(() => useEditorStore.getState().openProblem("two-sum"));
+    expect(screen.getByText("code panel")).toBeInTheDocument();
+
+    act(() => useEditorStore.getState().close());
+    expect(screen.queryByText("code panel")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Open code editor" }));
+    expect(screen.getByText("code panel")).toBeInTheDocument();
   });
 
   it("FR-UI-7: shows a persistent degraded-mode banner until it is cleared", async () => {
