@@ -1,5 +1,5 @@
 import { evaluationGetSharedReport } from "@/gen/api/clients/evaluationGetSharedReport";
-import { type SharedReportResult, toSharedReportResult } from "./SharedReportView";
+import { type SharedReportResult, toSharedReportResult } from "./sharedReportResult";
 
 /**
  * Server-side load for the public share page (docs/FRONTEND.md §1: `share/[token]` is

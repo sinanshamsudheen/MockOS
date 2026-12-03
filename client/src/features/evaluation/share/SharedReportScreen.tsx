@@ -2,7 +2,8 @@
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, useEvaluationGetSharedReport } from "@/lib/api";
-import { SharedReportView, toSharedReportResult } from "./SharedReportView";
+import { SharedReportView } from "./SharedReportView";
+import { toSharedReportResult } from "./sharedReportResult";
 
 type Props = { token: string };
 

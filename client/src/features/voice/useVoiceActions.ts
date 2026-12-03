@@ -1,6 +1,8 @@
 "use client";
 
+import type { PipecatClient } from "@pipecat-ai/client-js";
 import { usePipecatClient, usePipecatClientMicControl } from "@pipecat-ai/client-react";
+import type { ClientMessage } from "@/lib/api";
 
 export type VoiceActions = {
   isMicEnabled: boolean;
@@ -18,7 +20,26 @@ export function useVoiceActions(): VoiceActions {
   return {
     isMicEnabled: mic.isMicEnabled,
     setMicEnabled: mic.enableMic,
-    requestRepeat: () => client?.sendClientMessage("candidate.request_repeat", {}),
-    endSession: () => client?.sendClientMessage("candidate.end_session", {}),
+    requestRepeat: () => sendBestEffort(client, "candidate.request_repeat"),
+    endSession: () => sendBestEffort(client, "candidate.end_session"),
   };
+}
+
+/**
+ * RTVI client messages are a courtesy signal: sendClientMessage throws when the transport is not
+ * ready (connecting, reconnecting, closed). Never let that block the REST call that follows
+ * (e.g. POST /sessions/{id}/end), so swallow and report instead.
+ */
+export function sendBestEffort(
+  client: Pick<PipecatClient, "sendClientMessage"> | undefined,
+  type: ClientMessage["type"],
+  data: Record<string, unknown> = {},
+): boolean {
+  try {
+    client?.sendClientMessage(type, data);
+    return client !== undefined;
+  } catch (err) {
+    console.warn(`[voice] could not send ${type}`, err);
+    return false;
+  }
 }

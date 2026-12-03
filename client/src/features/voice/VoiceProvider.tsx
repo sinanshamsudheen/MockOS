@@ -11,6 +11,7 @@ import type { IceServer } from "@/lib/api";
 import { useEditorStore, useRoomStore } from "@/stores";
 import { createVoiceSession, toRtcIceServers } from "./session";
 import { useBotAmplitude } from "./useBotAmplitude";
+import { sendBestEffort } from "./useVoiceActions";
 
 export type VoiceProviderProps = {
   sessionId: string;
@@ -57,7 +58,7 @@ function VoiceEffects({ client, ready }: { client: PipecatClient; ready: boolean
   useEffect(() => {
     if (connection !== "connected" || !ready || sentReady.current) return;
     sentReady.current = true;
-    client.sendClientMessage("client.ready", {});
+    sendBestEffort(client, "client.ready");
   }, [connection, ready, client]);
 
   useEffect(
@@ -65,7 +66,7 @@ function VoiceEffects({ client, ready }: { client: PipecatClient; ready: boolean
       useEditorStore.subscribe((state, prev) => {
         if (state.focused === prev.focused) return;
         if (useRoomStore.getState().connection !== "connected") return;
-        client.sendClientMessage("editor.focus", { focused: state.focused });
+        sendBestEffort(client, "editor.focus", { focused: state.focused });
       }),
     [client],
   );

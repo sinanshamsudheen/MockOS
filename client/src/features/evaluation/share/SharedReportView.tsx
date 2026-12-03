@@ -1,15 +1,13 @@
-import type { SharedReportResponse } from "@/lib/api";
+"use client";
+
 import { MODE_LABEL } from "../format";
 import { XRayReport } from "../xray/XRayReport";
+import type { SharedReportResult } from "./sharedReportResult";
 
-/** Outcome of loading a share link, independent of where it was fetched (server or client). */
-export type SharedReportResult =
-  | { kind: "ready"; report: SharedReportResponse }
-  | { kind: "not_ready" }
-  | { kind: "rate_limited" }
-  | { kind: "invalid" };
-
-/** Public read-only report. No share controls, no contact data (docs/SECURITY.md §1). */
+/**
+ * Public read-only report: no share controls, no contact data (docs/SECURITY.md §1). A client
+ * component (charts, icons); the share page still SSRs it with data loaded by loadSharedReport.
+ */
 export function SharedReportView({ result }: { result: SharedReportResult }) {
   if (result.kind === "invalid" || result.kind === "rate_limited") {
     return (
@@ -33,12 +31,4 @@ export function SharedReportView({ result }: { result: SharedReportResult }) {
       <XRayReport report={data} />
     </div>
   );
-}
-
-export function toSharedReportResult(
-  report: SharedReportResponse | undefined,
-  status: number | undefined,
-): SharedReportResult {
-  if (report) return report.status === "ready" ? { kind: "ready", report } : { kind: "not_ready" };
-  return status === 429 ? { kind: "rate_limited" } : { kind: "invalid" };
 }
