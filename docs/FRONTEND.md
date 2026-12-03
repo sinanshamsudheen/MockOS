@@ -35,25 +35,27 @@ Per-frame values are read with `useXStore.getState()` inside `useFrame`; compone
 ## 3. Voice client
 
 ```tsx
-// features/voice/VoiceProvider.tsx (sketch)
+// features/voice/VoiceProvider.tsx (verified against @pipecat-ai/client-js 1.18, client-react 1.12,
+// small-webrtc-transport 1.11)
 const client = new PipecatClient({
-  transport: new SmallWebRTCTransport({ iceServers }),   // from POST /sessions
+  transport: env.NEXT_PUBLIC_VOICE_TRANSPORT === "fake"
+    ? new FakeTransport()                                  // scripted RTVI + looping WebAudio bot track
+    : new SmallWebRTCTransport({ iceServers }),            // iceServers from POST /sessions
   enableMic: true,
   enableCam: false,
   callbacks: {
-    onServerMessage: (msg) => routeServerMessage(msg),   // agent.state, phase.change, ...
-    onUserTranscript: (t) => transcriptStore.getState().addCandidate(t),
-    onBotTranscript:  (t) => transcriptStore.getState().addAgent(t),
-    onBotStartedSpeaking: () => ..., onBotStoppedSpeaking: () => ...,
-    onDisconnected: () => attemptReconnect(),
+    onServerMessage: (msg) => routeServerMessage(msg),     // agent.state, phase.change, ... (zod-validated)
+    onUserInput / onBotOutput: …                           // captions (onUser/BotTranscript are deprecated)
+    onBotStartedSpeaking, onBotStoppedSpeaking, onDisconnected: () => attemptReconnect(),
   },
 });
-await client.connect({ webrtcUrl: `${API}/sessions/${id}/webrtc/offer`, headers: authHeaders });
+// connect() resolves on RTVI bot-ready. A top-level `endpoint` would be the deprecated start-bot path.
+await client.connect({ webrtcRequestParams: { endpoint: `${API}/api/v1/sessions/${id}/webrtc/offer`, headers } });
+client.sendClientMessage("editor.focus", { focused: true });  // wire: data {t, d} (API.md §4.1)
 ```
-⚠ VERIFY current `@pipecat-ai/client-js` connect params and callback names.
+ICE candidates are PATCHed by the transport to the same offer URL (snake_case keys). Provider/audio: `PipecatClientProvider`, `PipecatClientAudio`, `usePipecatClientMediaTrack` from `@pipecat-ai/client-react`.
 
-- Use `@pipecat-ai/client-react` provider + hooks (`usePipecatClient`, audio component for bot playback).
-- Mic constraints: `echoCancellation`, `noiseSuppression`, `autoGainControl` = true.
+- The mic check (`MicCheck`) requests the mic with `echoCancellation`, `noiseSuppression`, `autoGainControl` = true. In the room, `SmallWebRTCTransport` calls `getUserMedia({ audio: true })` and exposes no constraint option, so the browsers' defaults (all three on in Chromium/Firefox/Safari) apply — see OPEN_QUESTIONS OQ-F6.
 - **Mic check page** before the room: level meter, headphones recommendation, browser permission handling.
 - Reconnect: on disconnect, retry connect with a new offer to the same session for up to 30 s, showing a banner.
 
