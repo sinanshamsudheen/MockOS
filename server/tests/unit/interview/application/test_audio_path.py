@@ -164,6 +164,20 @@ async def test_deferred_stress_runs_only_while_comfort_holds(harness: Harness) -
     assert _decide(harness, sid, now=6000).reason != "deferred_stress"
 
 
+async def test_deferred_stress_interrupt_is_recorded_as_thought(harness: Harness) -> None:
+    """FR-EVAL-2 / FR-GHOST-3: a stress interrupt deferred by barge-in writes an
+    ``interrupt_deferred`` thought (Ghost Mode covers 100 % of stress interrupts)."""
+    sid, _ = await _live(harness)
+    await _into_dsa_with_history(harness, sid)
+    await _candidate_turn(harness, sid, 0.9, 1000, 4000)
+    harness.service.record_stress_deferred(sid, 4000)
+    await harness.service.flush_writes()
+    deferred = [t for t in harness.evaluation.thoughts if t.kind == "interrupt_deferred"]
+    assert len(deferred) == 1
+    assert deferred[0].agent.value == "stress"
+    assert deferred[0].t_ms == 4000
+
+
 async def test_barge_in_blocks_mid_answer_interrupt_until_candidate_ends(harness: Harness) -> None:
     """FR-VOICE-4: candidate barge-in always wins over an agent interrupt."""
     sid, _ = await _live(harness)
