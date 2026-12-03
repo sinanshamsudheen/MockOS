@@ -48,6 +48,8 @@ Harness: `server/tests/latency/`.
 3. Client-side: time from end of fixture audio playback → first received bot audio frame (true end-to-end).
 4. Output: P50/P95 per stage, speculation hit rate, written to `latency_report.md`.
 
+**As built (key-free):** `server/tests/latency/harness.py` runs the real voice processor chain (InterruptArbiter, speculation, AgentSwitcher, SpokenGuardrail, TurnLatencyObserver) with seeded fake Flux/LLM/TTS processors injecting the §7 provider delays; `test_latency_budget.py` (`-m latency`) gates server-side EndOfTurn→first-audio P50 < 800 ms, P95 < 1500 ms, committed-speculation P50 < 400 ms, pipeline overhead < 50 ms, and `agent.state` before first audio. It measures in-process overhead only (no network, no client playout). The live SmallWebRTC run above is `test_live_latency.py` (`latency` + `needs_keys`, not yet implemented).
+
 Gates:
 - Phase 1: single agent, 5-min scripted DSA conversation, **P50 < 800 ms** (server metric) and end-to-end measured and documented, from both candidate regions (ap-south-1 vs us-east-1 decision).
 - Phase 4: per-mode regression; fail if P50 regresses > 15 % vs. last baseline.
