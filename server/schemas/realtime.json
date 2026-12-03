@@ -1,0 +1,496 @@
+{
+  "$defs": {
+    "AgentId": {
+      "description": "Speaking agents. The Silent Evaluator is not a speaker (see ``ThoughtAgent``).",
+      "enum": [
+        "technical",
+        "hr",
+        "stress"
+      ],
+      "title": "AgentId",
+      "type": "string"
+    },
+    "AgentStateMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "$ref": "#/$defs/AgentId"
+        },
+        "pose": {
+          "$ref": "#/$defs/Pose"
+        },
+        "speaking": {
+          "title": "Speaking",
+          "type": "boolean"
+        },
+        "ts_ms": {
+          "title": "Ts Ms",
+          "type": "integer"
+        },
+        "type": {
+          "const": "agent.state",
+          "default": "agent.state",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "agent",
+        "pose",
+        "speaking",
+        "ts_ms"
+      ],
+      "title": "AgentStateMessage",
+      "type": "object"
+    },
+    "ClientMessage": {
+      "discriminator": {
+        "mapping": {
+          "candidate.end_session": "#/$defs/EndSessionMessage",
+          "candidate.request_repeat": "#/$defs/RequestRepeatMessage",
+          "client.ready": "#/$defs/ClientReadyMessage",
+          "editor.focus": "#/$defs/EditorFocusMessage"
+        },
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ClientReadyMessage"
+        },
+        {
+          "$ref": "#/$defs/EditorFocusMessage"
+        },
+        {
+          "$ref": "#/$defs/RequestRepeatMessage"
+        },
+        {
+          "$ref": "#/$defs/EndSessionMessage"
+        }
+      ]
+    },
+    "ClientReadyMessage": {
+      "additionalProperties": false,
+      "description": "Scene + audio ready; server starts the intro.",
+      "properties": {
+        "type": {
+          "const": "client.ready",
+          "default": "client.ready",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "ClientReadyMessage",
+      "type": "object"
+    },
+    "CodeOpenMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "problem_id": {
+          "format": "uuid",
+          "title": "Problem Id",
+          "type": "string"
+        },
+        "ts_ms": {
+          "title": "Ts Ms",
+          "type": "integer"
+        },
+        "type": {
+          "const": "code.open",
+          "default": "code.open",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "problem_id",
+        "ts_ms"
+      ],
+      "title": "CodeOpenMessage",
+      "type": "object"
+    },
+    "CodeResultMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "failing": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Failing",
+          "type": "array"
+        },
+        "kind": {
+          "$ref": "#/$defs/SubmissionKind"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "compile_error",
+            "runtime_error",
+            "timeout",
+            "execution_failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "submission_id": {
+          "format": "uuid",
+          "title": "Submission Id",
+          "type": "string"
+        },
+        "total": {
+          "title": "Total",
+          "type": "integer"
+        },
+        "ts_ms": {
+          "title": "Ts Ms",
+          "type": "integer"
+        },
+        "type": {
+          "const": "code.result",
+          "default": "code.result",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "submission_id",
+        "kind",
+        "passed",
+        "total",
+        "failing",
+        "status",
+        "ts_ms"
+      ],
+      "title": "CodeResultMessage",
+      "type": "object"
+    },
+    "EditorFocusMessage": {
+      "additionalProperties": false,
+      "description": "Suppresses stress interrupts while typing.",
+      "properties": {
+        "focused": {
+          "title": "Focused",
+          "type": "boolean"
+        },
+        "type": {
+          "const": "editor.focus",
+          "default": "editor.focus",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "focused"
+      ],
+      "title": "EditorFocusMessage",
+      "type": "object"
+    },
+    "EndReason": {
+      "enum": [
+        "time_limit",
+        "user",
+        "error"
+      ],
+      "title": "EndReason",
+      "type": "string"
+    },
+    "EndSessionMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "candidate.end_session",
+          "default": "candidate.end_session",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "EndSessionMessage",
+      "type": "object"
+    },
+    "MetricsUpdateMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "clarity": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Clarity",
+          "type": "number"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "technical_accuracy": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Technical Accuracy",
+          "type": "number"
+        },
+        "ts_ms": {
+          "title": "Ts Ms",
+          "type": "integer"
+        },
+        "type": {
+          "const": "metrics.update",
+          "default": "metrics.update",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "confidence",
+        "clarity",
+        "technical_accuracy",
+        "ts_ms"
+      ],
+      "title": "MetricsUpdateMessage",
+      "type": "object"
+    },
+    "Phase": {
+      "enum": [
+        "intro",
+        "aptitude",
+        "dsa",
+        "coding",
+        "system_design",
+        "core",
+        "hr",
+        "closing"
+      ],
+      "title": "Phase",
+      "type": "string"
+    },
+    "PhaseChangeMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "ends_at_ms": {
+          "title": "Ends At Ms",
+          "type": "integer"
+        },
+        "phase": {
+          "$ref": "#/$defs/Phase"
+        },
+        "ts_ms": {
+          "title": "Ts Ms",
+          "type": "integer"
+        },
+        "type": {
+          "const": "phase.change",
+          "default": "phase.change",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "phase",
+        "ends_at_ms",
+        "ts_ms"
+      ],
+      "title": "PhaseChangeMessage",
+      "type": "object"
+    },
+    "Pose": {
+      "enum": [
+        "idle",
+        "thinking",
+        "skeptical",
+        "impressed",
+        "aggressive",
+        "engaged",
+        "concerned"
+      ],
+      "title": "Pose",
+      "type": "string"
+    },
+    "RequestRepeatMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "candidate.request_repeat",
+          "default": "candidate.request_repeat",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "RequestRepeatMessage",
+      "type": "object"
+    },
+    "ServerMessage": {
+      "discriminator": {
+        "mapping": {
+          "agent.state": "#/$defs/AgentStateMessage",
+          "code.open": "#/$defs/CodeOpenMessage",
+          "code.result": "#/$defs/CodeResultMessage",
+          "metrics.update": "#/$defs/MetricsUpdateMessage",
+          "phase.change": "#/$defs/PhaseChangeMessage",
+          "session.ending": "#/$defs/SessionEndingMessage",
+          "session.notice": "#/$defs/SessionNoticeMessage",
+          "tts.fallback": "#/$defs/TtsFallbackMessage"
+        },
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/AgentStateMessage"
+        },
+        {
+          "$ref": "#/$defs/PhaseChangeMessage"
+        },
+        {
+          "$ref": "#/$defs/MetricsUpdateMessage"
+        },
+        {
+          "$ref": "#/$defs/CodeOpenMessage"
+        },
+        {
+          "$ref": "#/$defs/CodeResultMessage"
+        },
+        {
+          "$ref": "#/$defs/SessionNoticeMessage"
+        },
+        {
+          "$ref": "#/$defs/TtsFallbackMessage"
+        },
+        {
+          "$ref": "#/$defs/SessionEndingMessage"
+        }
+      ]
+    },
+    "SessionEndingMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "in_ms": {
+          "title": "In Ms",
+          "type": "integer"
+        },
+        "reason": {
+          "$ref": "#/$defs/EndReason"
+        },
+        "type": {
+          "const": "session.ending",
+          "default": "session.ending",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "reason",
+        "in_ms"
+      ],
+      "title": "SessionEndingMessage",
+      "type": "object"
+    },
+    "SessionNoticeMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "enum": [
+            "stt_unavailable",
+            "stt_reconnecting",
+            "tts_fallback",
+            "llm_unavailable",
+            "db_degraded",
+            "code_exec_slow",
+            "reconnecting"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "level": {
+          "enum": [
+            "info",
+            "warning",
+            "error"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "type": {
+          "const": "session.notice",
+          "default": "session.notice",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "level",
+        "code",
+        "message"
+      ],
+      "title": "SessionNoticeMessage",
+      "type": "object"
+    },
+    "SubmissionKind": {
+      "enum": [
+        "run",
+        "submit"
+      ],
+      "title": "SubmissionKind",
+      "type": "string"
+    },
+    "TtsFallbackMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "$ref": "#/$defs/AgentId"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "type": {
+          "const": "tts.fallback",
+          "default": "tts.fallback",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "agent",
+        "text"
+      ],
+      "title": "TtsFallbackMessage",
+      "type": "object"
+    }
+  },
+  "$id": "https://mockos.dev/schemas/realtime.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/ServerMessage"
+    },
+    {
+      "$ref": "#/$defs/ClientMessage"
+    }
+  ],
+  "description": "RTVI server-message `data` payloads (ServerMessage) and client-message payloads (ClientMessage: RTVI `t` = `type`, `d` = remaining fields).",
+  "title": "MockOSRealtime"
+}

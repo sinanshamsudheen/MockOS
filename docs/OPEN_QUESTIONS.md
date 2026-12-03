@@ -1,0 +1,14 @@
+# Open Questions
+
+Decisions that need a human. Each entry records the simplest choice implemented so work could continue.
+
+| # | Question | Implemented for now | Owner |
+|---|---|---|---|
+| OQ-1 | What is "default access"? PRD says gift codes give time-boxed access, DATABASE says `access_until` null = default access. | `access_until IS NULL` → allowed (default access); `access_until` in the past → `403 access_expired`. Redeeming extends from `max(now, access_until)`. | Product |
+| OQ-2 | Initial LLM/TTS model names (ADR-014 says pick by TTFT benchmark). | Defaults in `shared/config.py`: `LLM_MODEL_SPOKEN=gpt-4.1-mini`, `LLM_MODEL_FAST=gpt-4.1-mini`, `LLM_MODEL_REPORT=gpt-4.1`, `CARTESIA_MODEL=sonic-2` (override via env). Replace after the Phase 1 benchmark. | Dev A |
+| OQ-3 | Branch name: the task brief says `feat/backend`; the worktree branch is `sinanshamsudheen/build-mockos-backend-server`. | Work committed on the worktree branch. Rename/PR as preferred. | Team |
+| OQ-F1 | Frontend branch: brief says `feat/frontend` / `feat/backend`; worktree branches are `sinanshamsudheen/build-mockos-frontend-client` / `…-backend-server`. | Contract pulled with `git checkout sinanshamsudheen/build-mockos-backend-server -- server/openapi.json server/schemas/realtime.json`. | Team |
+| OQ-F2 | Brand accent. DESIGN.md is a reference system whose lavender accent we must not reuse. | MockOS "signal cyan" `#3bb4f2` (hover `#6ccaf7`, focus `#2a9fdc`, dark text on accent for contrast). Change in `client/src/app/globals.css` + `client/src/lib/tokens.ts` only. | Design |
+| OQ-F3 | DESIGN.md has no warning/danger or per-agent colours, but reports (green/yellow/red), notices and speaker-coloured captions need them. | Added `warning #d6a21e`, `danger #e5484d` and agent tags (technical = accent, hr `#b59cf0`, stress `#f0904a`) as tokens (DESIGN.md §Known Gaps allows product-surface tag colours). | Design |
+| OQ-F4 | Fonts: reference faces are proprietary. | Inter Variable (sans) + Geist Mono Variable (mono), self-hosted via `@fontsource-variable/*` (no runtime Google Fonts request). | Design |
+| OQ-F5 | Light mode. | Dark only (DESIGN.md: "Don't ship a light-mode page"). | Design |

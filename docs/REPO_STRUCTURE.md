@@ -107,11 +107,25 @@ providers   ──► domain
 2. **Asynchronous:** publish a domain event on `shared.events` bus (e.g. `TurnCompleted`, `SessionEnded`, `CodeEvaluated`). Subscribers are registered in `bootstrap.py`.
 3. **Database:** each module owns its tables. No cross-module joins in SQL. No foreign keys *into* another module's tables except to `auth.users` and `interview_sessions.id` (the shared aggregate root — see [DATABASE.md](DATABASE.md)).
 
+### 3.1.1 Edges the graph does not allow: consumer-owned ports wired in `bootstrap.py`
+
+When a module needs data or an action from a module it may **not** import, it declares a Protocol in its own `application/ports.py` and `bootstrap.py` adapts the other module's `public.py` to it (dependency inversion at the composition root). Current ports:
+
+| Consumer port | Implemented in bootstrap over |
+|---|---|
+| `interview.application.ports.IceServerProvider` | `voice.public.VoiceFacade.mint_ice_servers` |
+| `code_exec.application.ports.SessionGate` | `interview.public.InterviewFacade.get_session_access` |
+| `evaluation.application.ports.SessionDirectory` / `CandidateNames` / `CompanyBaselines` | `interview.public` / `identity.public` / `corpus.public` |
+| `corpus.application.ports.GiftCodeIssuer` | `identity.public.IdentityFacade.issue_gift_code` |
+| `shared.auth.AdminChecker` | `identity.public.IdentityFacade.is_admin` |
+
+Push-style flows use `shared.events` (events are defined in the shared kernel): `CodeEvaluated` (code_exec → interview + voice `code.result`), `CodeProblemOpened` (→ voice `code.open`), `TurnScored` (evaluation → interview + voice `metrics.update`), `PhaseChanged`, `NoticeRaised`, `SessionEnding`, `SessionEnded`, `ReportReady` (→ interview triggers corpus session ingestion).
+
 ### 3.2 Allowed module dependency graph
 
 ```
 voice      → interview, agents
-interview  → agents, code_exec, corpus, evaluation, identity
+interview  → agents, code_exec, corpus, evaluation, identity   (ARCHITECTURE.md §3 diagram omits identity; this list wins)
 evaluation → agents
 corpus     → agents
 code_exec  → (none)
@@ -178,7 +192,11 @@ forbidden_modules = [
   "mockos.modules.corpus",
 ]
 ```
-⚠ VERIFY exact import-linter syntax (wildcards, `|` independence in layers) against the installed version when setting up.
+**Verified against import-linter 2.17** (the real contracts are in `server/pyproject.toml`, 26 of them):
+- `forbidden` contracts forbid **indirect** imports by default, so the "only via `application.public`" contracts forbid the whole target module with `allow_indirect_imports = true` and `ignore_imports = ["mockos.modules.<src>.** -> mockos.modules.<dst>.application.public"]` (otherwise `voice → interview.application.public → interview.domain` would be flagged). The disallowed-edge ("only allowed module edges") contracts stay strict.
+- External packages in `forbidden_modules` need `include_external_packages = true` at the root.
+- Wildcards (`mockos.modules.*.api`) and `"persistence | providers"` (independent siblings) work as written.
+- Extra contracts: the shared kernel never imports modules; modules never import `bootstrap`/`main`; each module's `persistence`/`providers` never import other modules.
 
 ## 4. Where specific things live
 
