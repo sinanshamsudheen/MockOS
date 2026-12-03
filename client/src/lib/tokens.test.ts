@@ -36,7 +36,9 @@ describe("design tokens", () => {
       .filter((rel) => !TOKEN_SOURCES.has(rel) && !SELECTOR_ONLY.has(rel))
       .filter((rel) => {
         const text = readFileSync(join(SRC, rel), "utf8");
-        return /#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b(?![\w-])|\brgba?\(|\bhsla?\(|\boklch\(/.test(text);
+        return /#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b(?![\w-])|\brgba?\(|\bhsla?\(|\boklch\(/.test(
+          text,
+        );
       });
     expect(offenders).toEqual([]);
   });
