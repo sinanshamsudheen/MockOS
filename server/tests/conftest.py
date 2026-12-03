@@ -8,19 +8,25 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Iterator
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from pathlib import Path
 from uuid import UUID
 
+import httpx
 import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import text
 
-from mockos.shared.auth import AuthenticatedUser
+from mockos.bootstrap import Container
+from mockos.main import create_app
+from mockos.shared.auth import AuthenticatedUser, TokenVerifier
 from mockos.shared.config import Settings
 from mockos.shared.db import SessionFactory, create_engine, create_session_factory
+from mockos.shared.di import ServiceRegistry
 from mockos.shared.errors import UnauthorizedError
+from mockos.shared.events import EventBus
 from mockos.shared.types import UserId, new_id
 
 SERVER_ROOT = Path(__file__).resolve().parents[1]
@@ -106,5 +112,35 @@ class FakeTokenVerifier:
             raise UnauthorizedError("invalid token") from exc
 
 
-def auth_headers(user_id: UUID) -> dict[str, str]:
+def _auth_headers(user_id: UUID) -> dict[str, str]:
     return {"Authorization": f"Bearer test:{user_id}"}
+
+
+@pytest.fixture
+def auth_headers() -> Callable[[UUID], dict[str, str]]:
+    """``auth_headers(user_id)`` -> bearer header accepted by ``FakeTokenVerifier``."""
+    return _auth_headers
+
+
+type Register = Callable[[ServiceRegistry, EventBus], None]
+type ClientFactory = Callable[..., AbstractAsyncContextManager[httpx.AsyncClient]]
+
+
+@pytest.fixture
+def api_client_factory(settings: Settings) -> ClientFactory:
+    """``async with api_client_factory(register) as client:`` — an httpx client against the
+    real app (base URL ``/api/v1``) whose registry holds ``FakeTokenVerifier`` plus whatever
+    ``register(registry, bus)`` adds (fakes or real services)."""
+
+    @asynccontextmanager
+    async def _factory(register: Register | None = None) -> AsyncGenerator[httpx.AsyncClient]:
+        container = Container(settings=settings, registry=ServiceRegistry(), bus=EventBus())
+        container.registry.register(TokenVerifier, FakeTokenVerifier())  # type: ignore[type-abstract]
+        if register is not None:
+            register(container.registry, container.bus)
+        app = create_app(settings, container=container)
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test/api/v1") as c:
+            yield c
+
+    return _factory
