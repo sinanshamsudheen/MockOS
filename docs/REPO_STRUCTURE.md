@@ -223,7 +223,7 @@ forbidden_modules = [
 ```
 client/
 ├── package.json  pnpm-lock.yaml  biome.json  .dependency-cruiser.cjs
-├── kubb.config.ts           # input: server OpenAPI; output: src/gen
+├── kubb.config.ts           # input: ../server/openapi.json; output: src/gen/api (realtime: src/gen/realtime.ts)
 ├── next.config.ts  wrangler.jsonc
 ├── public/avatars/          # optimized GLBs + animation clips
 └── src/

@@ -26,7 +26,7 @@ This folder is the **source of truth** for humans and coding agents. If code and
 | 15  | [TESTING.md](TESTING.md)                                                                                                                                                    | Test strategy, latency benchmarks, persona evals.                                   |
 | 16  | [ROADMAP.md](ROADMAP.md)                                                                                                                                                    | 8-month phased plan with hard gates.                                                |
 | 17  | [DECISIONS.md](DECISIONS.md)                                                                                                                                                | Architecture Decision Records (why things are the way they are).                    |
-| 10b | [DESIGN.md](http://DESIGN.md)                                                                                                                                               | Visual design system (Linear-based, with MockOS overrides): colors, type, spacing, components. |                                                                                 |
+| 10b | [DESIGN.md](DESIGN.md)                                                                                                                                               | Visual design system (Linear-based, with MockOS overrides): colors, type, spacing, components. |                                                                                 |
 
 
 ## Project facts at a glance

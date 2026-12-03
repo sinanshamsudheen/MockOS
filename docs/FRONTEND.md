@@ -8,17 +8,17 @@ Next.js (App Router) + TypeScript on Cloudflare Workers. Structure and boundary 
 |---|---|---|
 | `(marketing)` | Static / server components | Fast landing page |
 | `(auth)` | Server + client | Supabase auth callback route handler |
-| `(app)/dashboard`, `reports`, `onboarding` | Server shell + client data via TanStack Query | Auth-guarded by middleware (Supabase session cookie via `@supabase/ssr`) |
+| `(app)/dashboard`, `reports`, `onboarding` | Server shell + client data via TanStack Query | Auth-guarded by `src/proxy.ts` (Next 16 renamed `middleware` → `proxy`; Supabase session cookie via `@supabase/ssr`) |
 | `(app)/interview/[sessionId]` | **Client-only** (`next/dynamic`, `ssr: false`) | WebGL, WebRTC, Web Audio |
 | `share/[token]` | Server-rendered, public | No auth |
 
-Deploy with **vinext** to Cloudflare Workers (`wrangler deploy`). ⚠ VERIFY: if vinext lacks a feature we use, switch to `@opennextjs/cloudflare` and record in DECISIONS.md. Avoid Node-only APIs in middleware.
+Deploy with **vinext** to Cloudflare Workers. Verified on setup (vinext 1.4, Next 16.5): `pnpm build` = `vite build` (vinext + `@cloudflare/vite-plugin` + `@tailwindcss/vite` in `vite.config.ts`), output `dist/`; `pnpm cf:deploy` = `vinext-cloudflare deploy --config dist/server/wrangler.json`; `pnpm dev` = `vite dev`. `next` stays installed for types/`next/*` APIs only. vinext supports `proxy.ts`. Keep `cacheComponents` off (partially implemented in vinext). Fallback if a needed feature breaks: `@opennextjs/cloudflare` (record in DECISIONS.md). Avoid Node-only APIs in `proxy.ts`.
 
-Env (`NEXT_PUBLIC_*` only for public values): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_API_BASE_URL`.
+Env (`NEXT_PUBLIC_*` only for public values, validated in `src/lib/env.ts`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_API_BASE_URL`, plus two dev/test switches: `NEXT_PUBLIC_API_MOCKING=enabled` (MSW in the browser with Kubb faker handlers + `src/mocks/scenarios/*`) and `NEXT_PUBLIC_VOICE_TRANSPORT=fake` (scripted fake Pipecat transport). Neither is a secret.
 
 ## 2. Data layer
 
-- **Server state:** Kubb-generated TanStack Query hooks (`src/gen`). The custom fetch client in `src/lib/http.ts` attaches `Authorization: Bearer <access_token>` from the Supabase session and maps problem+json errors to a typed `ApiError` with `code`.
+- **Server state:** Kubb-generated TanStack Query hooks (`src/gen/api`; realtime types in `src/gen/realtime.ts`). The custom fetch client in `src/lib/http.ts` attaches `Authorization: Bearer <access_token>` from the Supabase session and maps problem+json errors to a typed `ApiError` with `code`.
 - **Client state (Zustand):**
 
 | Store | Fields | Updated by |
@@ -35,25 +35,27 @@ Per-frame values are read with `useXStore.getState()` inside `useFrame`; compone
 ## 3. Voice client
 
 ```tsx
-// features/voice/VoiceProvider.tsx (sketch)
+// features/voice/VoiceProvider.tsx (verified against @pipecat-ai/client-js 1.18, client-react 1.12,
+// small-webrtc-transport 1.11)
 const client = new PipecatClient({
-  transport: new SmallWebRTCTransport({ iceServers }),   // from POST /sessions
+  transport: env.NEXT_PUBLIC_VOICE_TRANSPORT === "fake"
+    ? new FakeTransport()                                  // scripted RTVI + looping WebAudio bot track
+    : new SmallWebRTCTransport({ iceServers }),            // iceServers from POST /sessions
   enableMic: true,
   enableCam: false,
   callbacks: {
-    onServerMessage: (msg) => routeServerMessage(msg),   // agent.state, phase.change, ...
-    onUserTranscript: (t) => transcriptStore.getState().addCandidate(t),
-    onBotTranscript:  (t) => transcriptStore.getState().addAgent(t),
-    onBotStartedSpeaking: () => ..., onBotStoppedSpeaking: () => ...,
-    onDisconnected: () => attemptReconnect(),
+    onServerMessage: (msg) => routeServerMessage(msg),     // agent.state, phase.change, ... (zod-validated)
+    onUserInput / onBotOutput: …                           // captions (onUser/BotTranscript are deprecated)
+    onBotStartedSpeaking, onBotStoppedSpeaking, onDisconnected: () => attemptReconnect(),
   },
 });
-await client.connect({ webrtcUrl: `${API}/sessions/${id}/webrtc/offer`, headers: authHeaders });
+// connect() resolves on RTVI bot-ready. A top-level `endpoint` would be the deprecated start-bot path.
+await client.connect({ webrtcRequestParams: { endpoint: `${API}/api/v1/sessions/${id}/webrtc/offer`, headers } });
+client.sendClientMessage("editor.focus", { focused: true });  // wire: data {t, d} (API.md §4.1)
 ```
-⚠ VERIFY current `@pipecat-ai/client-js` connect params and callback names.
+ICE candidates are PATCHed by the transport to the same offer URL (snake_case keys). Provider/audio: `PipecatClientProvider`, `PipecatClientAudio`, `usePipecatClientMediaTrack` from `@pipecat-ai/client-react`.
 
-- Use `@pipecat-ai/client-react` provider + hooks (`usePipecatClient`, audio component for bot playback).
-- Mic constraints: `echoCancellation`, `noiseSuppression`, `autoGainControl` = true.
+- The mic check (`MicCheck`) requests the mic with `echoCancellation`, `noiseSuppression`, `autoGainControl` = true. In the room, `SmallWebRTCTransport` calls `getUserMedia({ audio: true })` and exposes no constraint option, so after connect the client enforces the three constraints with `MediaStreamTrack.applyConstraints` (`features/voice/micConstraints.ts`).
 - **Mic check page** before the room: level meter, headphones recommendation, browser permission handling.
 - Reconnect: on disconnect, retry connect with a new offer to the same session for up to 30 s, showing a banner.
 
@@ -67,14 +69,15 @@ scene/
 ├── CameraRig.tsx        # 60° FOV, eases to frame active speaker over 300 ms
 ├── Lighting.tsx         # key light per seat; active 100 %, others 60 %
 ├── NamePlate.tsx        # drei <Html> label
-├── config.ts            # seat positions, pose→clip map, morph name map, MOUTH_SCALE
+├── config.ts            # seat positions, personas, pose→clip map, MORPH_MAP, MOUTH_SCALE, FACE_PRESETS
+├── lipsync.ts, faces.ts, camera.ts, lightLevels.ts   # pure, unit-tested helpers
 └── xr/                  # (later) XR entry, controllers — must not change other files
 ```
 
 Rules:
 - The scene **reads only from Zustand stores** — no network, no Pipecat imports. This keeps it reusable in XR and testable.
 - Seats: three avatars on the far arc of a table; camera at candidate seat, slight downward tilt.
-- Performance budget: 60 fps on a mid-range laptop iGPU; each avatar ≤ 30k triangles, textures ≤ 1024², total scene < 15 MB transferred. Use `<PerformanceMonitor>` to drop DPR on slow devices.
+- Performance budget: 60 fps on a mid-range laptop iGPU; each avatar ≤ 30k triangles, textures ≤ 1024², total scene < 15 MB transferred. Use drei's `<PerformanceMonitor>` to drop DPR on slow devices.
 - Lazy-load the scene and GLBs; show a loading state with progress (`useProgress`).
 
 ## 5. Avatars
@@ -94,12 +97,14 @@ gltf-transform optimize in.glb out.glb --compress meshopt --texture-compress web
 ```
 Commit optimized GLBs to `client/public/avatars/` (we own the assets; no runtime dependency on Avaturn).
 
+**Placeholders (current state):** until the Avaturn exports exist, `client/scripts/make-placeholder-avatars.mjs` generates low-poly `technical.glb`, `hr.glb`, `stress.glb` (with the real ARKit morph-target names) and `animations.glb` (clips `idle`, `thinking`, `skeptical`, `impressed`, `aggressive`). To swap in real avatars, follow `client/public/avatars/README.md`: export, retarget the Mixamo clips to the same names, run `scripts/optimize-avatars.sh`, update `MORPH_MAP` if names differ; `src/scene/assets.test.ts` enforces names and a per-file size budget. `engaged`/`concerned` reuse the `idle`/`thinking` clips with their own face presets (`scene/config.ts`).
+
 **Pose transitions:** `useAnimations` + `action.crossFadeTo(next, 0.2)` (200 ms). Face presets per pose blend morph targets over 200 ms:
 
 | Pose | Face preset |
 |---|---|
 | idle | neutral |
-| thinking | slight brow raise, eyes up-left, jaw slightly forward |
+| thinking | slight brow raise (eyes up-left / jaw forward need morphs not yet in `MORPH_MAP`) |
 | skeptical | brow furrow 0.5, slight squint |
 | impressed | brow raise 0.6, slight smile |
 | aggressive | brow furrow 0.9, squint 0.6 |
@@ -140,7 +145,8 @@ Phase 4 stretch: viseme lip-sync from TTS word/phoneme timestamps (Cartesia time
 - Top: phase indicator + timer.
 - Right sidebar: Live Metrics (shadcn radial gauges: Confidence, Clarity, Technical Accuracy), collapsible.
 - Bottom: captions (last 2 lines, speaker-colored), mic state, "Repeat question", "End interview".
-- Coding phase: Monaco panel slides in from the left (40 % width); scene stays visible. Language picker, Run, Submit, results list with failing test names.
+- The live room is full-viewport: `AppShell` renders it without the top nav or page padding (`/interview/<id>`, not `/interview/new`), so the controls stay above the fold.
+- Coding phase: Monaco panel slides in from the left (40 % width); scene stays visible. Language picker, Run, Submit, results list with failing test names. Closing the panel keeps the problem; an "Open code editor" control reopens it while the problem is current.
 - Banners: `sonner` toasts for `session.notice`; persistent banner for degraded modes.
 - `tts.fallback`: speak text via `window.speechSynthesis`, drive lip-sync from a fake envelope.
 

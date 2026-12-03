@@ -117,34 +117,39 @@ Standard RTVI events used as-is: user/bot transcription (captions), bot started/
 ## 4. Kubb setup (client)
 
 ```ts
-// client/kubb.config.ts
-import { defineConfig } from "@kubb/core";
-import { pluginOas } from "@kubb/plugin-oas";
+// client/kubb.config.ts — verified against Kubb 5.29 (v5 replaced pluginOas with an adapter;
+// `defineConfig` comes from the `kubb` package; plugins are versioned independently).
+import { adapterOas } from "@kubb/adapter-oas";
+import { pluginClient } from "@kubb/plugin-client";
+import { pluginFaker } from "@kubb/plugin-faker";
+import { pluginMsw } from "@kubb/plugin-msw";
+import { pluginReactQuery } from "@kubb/plugin-react-query";
 import { pluginTs } from "@kubb/plugin-ts";
 import { pluginZod } from "@kubb/plugin-zod";
-import { pluginClient } from "@kubb/plugin-client";
-import { pluginReactQuery } from "@kubb/plugin-react-query";
+import { defineConfig } from "kubb/config";
 
 export default defineConfig({
-  input: { path: process.env.OPENAPI_URL ?? "../server/openapi.json" },
-  output: { path: "./src/gen", clean: true },
+  input: process.env.OPENAPI_PATH ?? "../server/openapi.json",
+  output: { path: "./src/gen/api", clean: true },
+  adapter: adapterOas({ integerType: "number" }),
   plugins: [
-    pluginOas(),
     pluginTs(),
     pluginZod(),
-    pluginClient({ importPath: "@/lib/http" }),   // our fetch client injecting the Supabase token
-    pluginReactQuery(),
+    pluginClient({ importPath: "@/lib/http" }),   // our fetch client: Supabase bearer + problem+json → ApiError
+    pluginReactQuery({ hooks: true }),
+    pluginFaker({ seed: 42 }),                    // deterministic mock data
+    pluginMsw({ handlers: true, parser: "faker" }), // MSW handlers for dev + tests
   ],
 });
 ```
-⚠ VERIFY plugin names/options against the installed Kubb version.
+`src/lib/http.ts` implements Kubb's client contract (`client`, `Options`, `RequestResult`, `RequestConfig`, `ResponseErrorConfig`); `RequestResult.data` is typed from the operation's 2xx responses only. Realtime types: `pnpm gen:realtime` (json-schema-to-typescript) writes `src/gen/realtime.ts` from `server/schemas/realtime.json`; `pnpm generate` runs both.
 
 **The contract files are committed** (since `feat(contract): api v1`):
 
 - `server/openapi.json` — FastAPI OpenAPI (operation IDs = handler names, `<module>_<verb>_<noun>`; errors documented as `application/problem+json` with the `Problem` schema).
 - `server/schemas/realtime.json` — JSON Schema (draft 2020-12) whose `$defs.ServerMessage` / `$defs.ClientMessage` are the discriminated (`type`) RTVI unions.
 
-Both are produced by `cd server && uv run python scripts/export_contracts.py` (no env vars or network needed). `server-ci` re-exports and fails on any diff (and `tests/unit/contract` asserts the committed files equal a fresh export), so every API change MUST re-export in the same commit. After v1, change them **additively only**; a breaking change needs `/api/v2`. `client-ci` regenerates `src/gen` from the committed `server/openapi.json` and fails if that produces a diff.
+Both are produced by `cd server && uv run python scripts/export_contracts.py` (no env vars or network needed). `server-ci` re-exports and fails on any diff (and `tests/unit/contract` asserts the committed files equal a fresh export), so every API change MUST re-export in the same commit. After v1, change them **additively only**; a breaking change needs `/api/v2`. `client-ci` regenerates `src/gen` (`pnpm generate`) from the committed `server/openapi.json` + `server/schemas/realtime.json` and fails if that produces a diff.
 
 ### 4.1 Realtime wire format (Pipecat 1.17 RTVI)
 
@@ -152,6 +157,8 @@ Both are produced by `cd server && uv run python scripts/export_contracts.py` (n
 - Client → server: `{"label": "rtvi-ai", "type": "client-message", "id": "<id>", "data": {"t": "<ClientMessage.type>", "d": {<remaining fields>}}}` — i.e. `client.sendClientMessage("editor.focus", {focused: true})`.
 
 ### 4.2 Contract notes (v1)
+
+- Report scales (as consumed by the client): `confidence`, `clarity`, radar scores and live `metrics.update` values are 0–1; `technical_accuracy_pct` is 0–100; `MomentOfLoss.drop` is rendered as a magnitude; `filler_spans` are character offsets into the turn `text` (end exclusive). The share URL is returned only by `POST /reports/{id}/share`; the report carries `shared: boolean`.
 
 - WebRTC signaling routes live in the `voice` module (`voice_create_webrtc_offer`, `voice_add_ice_candidates`); bodies mirror Pipecat's `SmallWebRTCRequest` / `SmallWebRTCPatchRequest` (snake_case `pc_id`, `restart_pc`, `request_data`, `sdp_mid`, `sdp_mline_index`).
 - `code/run` and `code/submit` always return `200` with a `SubmissionResponse`; `status` is `queued`/`running` when execution exceeds 1.5 s.

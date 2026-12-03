@@ -40,13 +40,13 @@ Guiding principle: **use a maintained library before writing boilerplate.** Hand
 | Concern | Choice | Notes |
 |---|---|---|
 | Framework | **Next.js** (App Router) + **TypeScript** (strict) | |
-| Hosting adapter | **vinext** on Cloudflare Workers | Cloudflare's recommended path. Fallback: `@opennextjs/cloudflare` if a needed feature breaks. ⚠ VERIFY on setup |
+| Hosting adapter | **vinext** on Cloudflare Workers | Cloudflare's recommended path. Verified on setup (vinext 1.4 builds the App Router app incl. `proxy.ts`, see FRONTEND.md §1). Fallback: `@opennextjs/cloudflare` if a needed feature breaks |
 | Package manager | **pnpm** | |
 | Lint + format | **Biome** | Single tool; replaces ESLint + Prettier |
 | Boundary checks | **dependency-cruiser** | Enforces feature isolation (see REPO_STRUCTURE.md) |
 | Styling | **Tailwind CSS** | |
 | Components | **shadcn/ui** (Radix primitives) | Charts via shadcn charts (Recharts) for radar/gauges |
-| API client | **Kubb** generating from FastAPI `/openapi.json` | Plugins: TS types, Zod schemas, TanStack Query hooks. Output in `src/gen/` (never hand-edited) |
+| API client | **Kubb** (v5) generating from the committed `server/openapi.json` | Adapter `@kubb/adapter-oas`; plugins: TS types, Zod schemas, client, TanStack Query hooks, faker + MSW mocks. Output in `src/gen/api/` (never hand-edited) |
 | Server state | **TanStack Query** | Via Kubb hooks |
 | Client state | **Zustand** | Room/avatar/transcript/metrics stores; transient subscriptions for per-frame data |
 | Forms | **react-hook-form** + **Zod** (Kubb-generated schemas) | |
