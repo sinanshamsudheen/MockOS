@@ -1,0 +1,234 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/*
+ * MockOS design tokens — mapped from docs/DESIGN.md (§Colors, §Typography, §Layout, §Shapes).
+ * The ONLY place CSS colour literals may appear. Non-CSS consumers (three.js, Monaco, charts)
+ * read the same values from src/lib/tokens.ts; tokens.test.ts keeps the two in sync.
+ * Dark is the only theme (DESIGN.md: "Don't ship a light-mode page").
+ */
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  /* Surface ladder */
+  --mo-canvas: #010102;
+  --mo-surface-1: #0f1011;
+  --mo-surface-2: #141516;
+  --mo-surface-3: #18191a;
+  --mo-surface-4: #191a1b;
+  --mo-hairline: #23252a;
+  --mo-hairline-strong: #34343a;
+  --mo-hairline-tertiary: #3e3e44;
+  /* Ink */
+  --mo-ink: #f7f8f8;
+  --mo-ink-muted: #d0d6e0;
+  --mo-ink-subtle: #8a8f98;
+  --mo-ink-tertiary: #62666d;
+  /* Accent — MockOS signal cyan (replaces the reference lavender; see docs/OPEN_QUESTIONS.md) */
+  --mo-primary: #3bb4f2;
+  --mo-primary-hover: #6ccaf7;
+  --mo-primary-focus: #2a9fdc;
+  --mo-on-primary: #021521;
+  /* Inverse */
+  --mo-inverse-canvas: #ffffff;
+  --mo-inverse-ink: #000000;
+  /* Semantic (success from DESIGN.md; warning/danger added for reports + notices) */
+  --mo-success: #27a644;
+  --mo-warning: #d6a21e;
+  --mo-danger: #e5484d;
+  --mo-overlay: #000000;
+  /* Agent identity colours (product-surface tags, DESIGN.md §Known Gaps) */
+  --mo-agent-technical: #3bb4f2;
+  --mo-agent-hr: #b59cf0;
+  --mo-agent-stress: #f0904a;
+  --mo-agent-evaluator: #8a8f98;
+  --mo-agent-candidate: #f7f8f8;
+
+  /* shadcn/ui semantic variables */
+  --background: var(--mo-canvas);
+  --foreground: var(--mo-ink);
+  --card: var(--mo-surface-1);
+  --card-foreground: var(--mo-ink);
+  --popover: var(--mo-surface-3);
+  --popover-foreground: var(--mo-ink);
+  --primary: var(--mo-primary);
+  --primary-foreground: var(--mo-on-primary);
+  --secondary: var(--mo-surface-1);
+  --secondary-foreground: var(--mo-ink);
+  --muted: var(--mo-surface-2);
+  --muted-foreground: var(--mo-ink-subtle);
+  --accent: var(--mo-surface-2);
+  --accent-foreground: var(--mo-ink);
+  --destructive: var(--mo-danger);
+  --destructive-foreground: var(--mo-ink);
+  --border: var(--mo-hairline);
+  --input: var(--mo-hairline-strong);
+  --ring: var(--mo-primary-focus);
+  --radius: 8px;
+
+  /* Charts — derived from tokens */
+  --chart-1: var(--mo-primary);
+  --chart-2: var(--mo-ink-muted);
+  --chart-3: var(--mo-agent-hr);
+  --chart-4: var(--mo-agent-stress);
+  --chart-5: var(--mo-success);
+
+  --sidebar: var(--mo-surface-1);
+  --sidebar-foreground: var(--mo-ink);
+  --sidebar-primary: var(--mo-primary);
+  --sidebar-primary-foreground: var(--mo-on-primary);
+  --sidebar-accent: var(--mo-surface-2);
+  --sidebar-accent-foreground: var(--mo-ink);
+  --sidebar-border: var(--mo-hairline);
+  --sidebar-ring: var(--mo-primary-focus);
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  /* Colours */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--mo-primary-hover);
+  --color-primary-focus: var(--mo-primary-focus);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-canvas: var(--mo-canvas);
+  --color-surface-1: var(--mo-surface-1);
+  --color-surface-2: var(--mo-surface-2);
+  --color-surface-3: var(--mo-surface-3);
+  --color-surface-4: var(--mo-surface-4);
+  --color-hairline: var(--mo-hairline);
+  --color-hairline-strong: var(--mo-hairline-strong);
+  --color-hairline-tertiary: var(--mo-hairline-tertiary);
+  --color-ink: var(--mo-ink);
+  --color-ink-muted: var(--mo-ink-muted);
+  --color-ink-subtle: var(--mo-ink-subtle);
+  --color-ink-tertiary: var(--mo-ink-tertiary);
+  --color-inverse-canvas: var(--mo-inverse-canvas);
+  --color-inverse-ink: var(--mo-inverse-ink);
+  --color-success: var(--mo-success);
+  --color-warning: var(--mo-warning);
+  --color-danger: var(--mo-danger);
+  --color-overlay: var(--mo-overlay);
+  --color-agent-technical: var(--mo-agent-technical);
+  --color-agent-hr: var(--mo-agent-hr);
+  --color-agent-stress: var(--mo-agent-stress);
+  --color-agent-evaluator: var(--mo-agent-evaluator);
+  --color-agent-candidate: var(--mo-agent-candidate);
+
+  /* Typography — Inter (sans) + Geist Mono stand in for the reference custom faces */
+  --font-sans: "Inter Variable", -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
+
+  --text-display-xl: 80px;
+  --text-display-xl--line-height: 1.05;
+  --text-display-xl--letter-spacing: -3px;
+  --text-display-xl--font-weight: 600;
+  --text-display-lg: 56px;
+  --text-display-lg--line-height: 1.1;
+  --text-display-lg--letter-spacing: -1.8px;
+  --text-display-lg--font-weight: 600;
+  --text-display-md: 40px;
+  --text-display-md--line-height: 1.15;
+  --text-display-md--letter-spacing: -1px;
+  --text-display-md--font-weight: 600;
+  --text-headline: 28px;
+  --text-headline--line-height: 1.2;
+  --text-headline--letter-spacing: -0.6px;
+  --text-headline--font-weight: 600;
+  --text-card-title: 22px;
+  --text-card-title--line-height: 1.25;
+  --text-card-title--letter-spacing: -0.4px;
+  --text-card-title--font-weight: 500;
+  --text-subhead: 20px;
+  --text-subhead--line-height: 1.4;
+  --text-subhead--letter-spacing: -0.2px;
+  --text-body-lg: 18px;
+  --text-body-lg--line-height: 1.5;
+  --text-body-lg--letter-spacing: -0.1px;
+  --text-body: 16px;
+  --text-body--line-height: 1.5;
+  --text-body--letter-spacing: -0.05px;
+  --text-body-sm: 14px;
+  --text-body-sm--line-height: 1.5;
+  --text-caption: 12px;
+  --text-caption--line-height: 1.4;
+  --text-button: 14px;
+  --text-button--line-height: 1.2;
+  --text-button--font-weight: 500;
+  --text-eyebrow: 13px;
+  --text-eyebrow--line-height: 1.3;
+  --text-eyebrow--letter-spacing: 0.4px;
+  --text-eyebrow--font-weight: 500;
+  --text-mono: 13px;
+  --text-mono--line-height: 1.5;
+
+  /* Radii */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+  --radius-pill: 9999px;
+
+  /* Spacing — 4px base unit (Tailwind default --spacing) plus named DESIGN.md steps */
+  --spacing: 4px;
+  --spacing-xxs: 4px;
+  --spacing-xs: 8px;
+  --spacing-sm: 12px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+  --spacing-xxl: 48px;
+  --spacing-section: 96px;
+
+  --container-content: 1280px;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans text-body antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--mo-primary-focus) 50%, transparent);
+    outline-offset: 2px;
+  }
+}
+
+/* Reduced motion: components use Tailwind motion-safe:/motion-reduce: variants and the
+   usePrefersReducedMotion() hook (lib/motion.ts) for JS/three.js animation. */
