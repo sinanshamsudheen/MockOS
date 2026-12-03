@@ -31,7 +31,6 @@ class InterviewConfig(BaseModel):
     turn_ttl_s: int = Field(ge=1)
     rag_top_k: int = Field(ge=1, le=20)
     rag_max_snippets: int = Field(ge=0)
-    # TODO(decision): not a Settings field yet; would need INTERVIEW_HISTORY_TURNS.
     history_turns: int = Field(default=40, ge=1)
     models: dict[str, str]
 
@@ -61,6 +60,7 @@ class InterviewConfig(BaseModel):
             turn_ttl_s=settings.TURN_TTL_S,
             rag_top_k=settings.RAG_TOP_K,
             rag_max_snippets=settings.RAG_MAX_SNIPPETS,
+            history_turns=settings.INTERVIEW_HISTORY_TURNS,
             models={
                 "spoken": settings.LLM_MODEL_SPOKEN,
                 "fast": settings.LLM_MODEL_FAST,

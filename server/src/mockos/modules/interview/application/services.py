@@ -556,6 +556,7 @@ class InterviewService:
             session_ms=session_ms,
             created_at=record.created_at,
             corpus_eligible=record.corpus_eligible,
+            claimed_complexity=runtime.claimed_complexity if runtime is not None else None,
         )
 
     async def attach_pipeline(self, session_id: SessionId, user_id: UserId) -> LiveSession:
@@ -1331,6 +1332,9 @@ class InterviewService:
 
     async def _score_turn(self, request: ScoreTurnRequest) -> None:
         evaluation = await self._evaluation.score_turn(request)
+        runtime = self._registry.get(request.session_id)
+        if runtime is not None and evaluation.claimed_complexity:
+            runtime.claimed_complexity = evaluation.claimed_complexity
         await self.apply_turn_score(
             request.session_id, request.seq, evaluation.quality, evaluation.comfort
         )

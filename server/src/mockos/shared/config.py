@@ -90,6 +90,7 @@ class Settings(BaseSettings):
     SILENCE_SKIP_MS: int = 30000
     BARGE_IN_OVERLAP_MS: int = 1000
     SPOKEN_MAX_WORDS: int = 60
+    INTERVIEW_HISTORY_TURNS: int = 40  # shared-transcript window passed to spoken turns
 
     # --- interview rules -------------------------------------------------------------
     STRESS_COMFORT_THRESHOLD: float = 0.85

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
 
 from mockos.modules.interview.api.schemas import (
     ActiveSessionCount,
@@ -20,8 +20,10 @@ from mockos.modules.interview.api.schemas import (
 )
 from mockos.modules.interview.application.services import InterviewService
 from mockos.shared.auth import AdminUser, CurrentUser
+from mockos.shared.config import get_settings
 from mockos.shared.di import service
 from mockos.shared.errors import problem_responses
+from mockos.shared.ratelimit import limiter
 from mockos.shared.types import SessionId
 
 Svc = Annotated[InterviewService, Depends(service(InterviewService))]
@@ -37,13 +39,19 @@ async def interview_list_modes(svc: Svc) -> ModesResponse:
     return ModesResponse.model_validate((await svc.list_modes()).model_dump())
 
 
+def _session_create_limit() -> str:
+    """slowapi applies the decorator at import, so read the limit lazily (SECURITY.md §3)."""
+    return get_settings().RATE_LIMIT_SESSIONS
+
+
 @router.post(
     "/sessions",
     status_code=status.HTTP_201_CREATED,
     responses=problem_responses(401, 403, 409, 503),
 )
+@limiter.limit(_session_create_limit)
 async def interview_create_session(
-    user: CurrentUser, body: CreateSessionRequest, svc: Svc
+    request: Request, user: CurrentUser, body: CreateSessionRequest, svc: Svc
 ) -> CreateSessionResponse:
     """Create a session. Errors: ``capacity_full`` (503), ``session_already_active`` (409),
     ``access_expired`` (403), ``daily_limit_reached`` (429)."""

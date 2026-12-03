@@ -50,6 +50,7 @@ class SessionRuntime:
         self.clock = clock
         self.time_limit_ms = time_limit_ms
         self.budget = budget
+        self.claimed_complexity: str | None = None  # latest evaluator complexity claim
         self.next_seq = next_seq
         self.company_name = company_name
         self.company_difficulty = company_difficulty
