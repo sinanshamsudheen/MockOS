@@ -239,7 +239,7 @@ corpus.session_derived (
 | Table | Change | Why |
 |---|---|---|
 | `app.profiles` | `adult_confirmed_at timestamptz`, `last_seen_at timestamptz` | 18+ confirmation (SECURITY.md §7); resume auto-delete 180 days after last login (§6) |
-| `app.reports` | `annotated_transcript jsonb` | Snapshot written at generation time so report/Ghost/share reads never cross into `interview` tables |
+| `app.reports` | `annotated_transcript jsonb`; `metrics` is an envelope `{metrics, history_incomplete}` | Snapshot written at generation time so report/Ghost/share reads never cross into `interview` tables |
 | `app.code_submissions` | `status app.submission_status` (`queued, running, ok, compile_error, runtime_error, timeout, execution_failed`) | CODE_EXECUTION.md §3 inserts a pending row and polls `GET /submissions/{id}` |
 | `app.coding_problems` | `checker text default 'exact'` | Per-problem checker (`exact`/`tokens`/`float(1e-6)`/`unordered_lines`) |
 | `app.session_problems` | new: `(session_id PK → interview_sessions, problem_id → coding_problems, assigned_at)` | Which problem a session's coding phase uses |
@@ -272,7 +272,7 @@ On a plain Postgres (CI testcontainer, local compose) the migration creates a st
 | Sessions, transcripts, scores, reports | Until user deletes them or account |
 | `session_state_checkpoints` | Deleted 7 days after session end |
 | Code submissions | Until session deleted |
-| Resumes (file + parsed) | Until user deletes; auto-delete 180 days after last login |
+| Resumes (file + parsed) | Until user deletes; auto-delete 180 days after last login (`profiles.last_seen_at`, updated on `GET /me`; users with NULL `last_seen_at` are never auto-purged) |
 | `corpus.session_derived` | Kept after account deletion **only** because it is PII-scrubbed and consented; it stores a random `source_ref` instead of the session id, so it cannot be linked back. Consent withdrawal stops future ingestion; already-anonymized rows are unlinkable by design (state this in the consent text) |
 | Contributions | `user_id` set null on account deletion |
 

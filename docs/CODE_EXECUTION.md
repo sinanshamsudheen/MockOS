@@ -32,10 +32,10 @@ A seed loader validates and upserts problems. Reference solutions (`solutions/`)
 
 1. `POST /sessions/{id}/code/submit {language, source}` (source ≤ 64 KB).
 2. Validate session active + phase is CODING + rate limit (≤ 1 run/submit per 2 s per session).
-3. Insert `code_submissions` (status pending), return quickly.
+3. Insert `code_submissions` (status `queued`), return quickly. Run and submit both require the CODING phase.
 4. Execute: one Piston `/api/v2/execute` call per test case, concurrency ≤ 4, using `httpx.AsyncClient` with tenacity retries on connection errors only (never retry on a timeout verdict).
 5. Aggregate per-test verdicts: `pass | wrong_answer | runtime_error | timeout | compile_error`.
-6. Persist result; send RTVI `code.result`; call `interview.public.inject_code_result(session_id, summary)`.
+6. Persist result; publish `CodeEvaluated` on the event bus (code_exec is a leaf module): voice sends RTVI `code.result` and the interview stores the pending result (`inject_code_result`).
 7. Router prioritises the Technical Lead on the next turn (see AI_AGENTS.md §4).
 
 If total execution exceeds 1.5 s, the Technical Lead says a short holding line ("Running your tests now…") and continues verbally; the result is injected when ready.
@@ -63,3 +63,11 @@ Grounding requirement (FR-CODE-4): the Technical Lead's next turn must reference
 - Piston has no internet egress and no access to secrets or the Docker socket.
 - Stdout/stderr returned to the client are truncated (4 KB) and HTML-escaped by the UI.
 - Source is wrapped in `<code>` delimiters when shown to any LLM, with the data-not-instructions rule.
+
+## 6. Piston API notes (verified)
+
+- `/api/v2/execute` requires an explicit `version`; versions are read from `/api/v2/runtimes` (cached once complete; static fallback for `GET /languages`).
+- Timeouts: run stage `status == "TO"` or `signal == "SIGKILL"` → `timeout` (an OOM kill therefore also reports as timeout). Run-stage `cpu_time` is treated as milliseconds.
+- Retries: connection errors only (tenacity); read timeouts and 5xx are final → `execution_failed`.
+- `PISTON_TIMEOUT_S` must exceed compile + run limits (10 s + 3 s); default 15 s.
+- Scale tests run only on submit, sequentially, timed; submits with scale tests usually exceed 1.5 s and return `queued`.

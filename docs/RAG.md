@@ -40,7 +40,7 @@ dedupe: embedding cosine similarity > 0.92 with existing question in same compan
 embed (EMBEDDING_MODEL, batch ≤ 100) → upsert corpus.questions
 ```
 
-- Ingestion jobs run as background tasks (`corpus.application.ingest_*`) or a CLI (`uv run python -m mockos.modules.corpus.cli ingest <path>`).
+- Ingestion jobs run as background tasks (`corpus.application` ingestion functions) or the operator CLI at the composition root: `uv run python -m mockos.cli corpus seed` (companies + sample corpus) / `uv run python -m mockos.cli corpus ingest <path>`.
 - Session-derived ingestion runs after report generation, only if `corpus_eligible`.
 - Contributions: `contribution_gate` scores completeness and specificity (0–1). Both ≥ 0.6 → `accepted` + gift code; any < 0.4 → `rejected` with feedback; otherwise `needs_review` (admin queue).
 - "Verified" flag: session-derived rows are marked `verified` only if the user had already reported `placed_company` (matching the session's company) **at ingestion time**. Because ingested rows are unlinkable (DATABASE.md §6), later placement reports cannot retro-verify old rows. This is an accepted trade-off for privacy. To get more verified data, run ingestion lazily (e.g. 30 days after the session) so placements reported in that window count.
@@ -57,7 +57,8 @@ async def retrieve_questions(q: RetrievalQuery) -> list[QuestionCandidate]:
 ```
 
 - Embedding the hint uses the same `EMBEDDING_MODEL`; cache hint embeddings in-process (LRU).
-- Fallback: if a company has < 20 questions for the round, widen to the company's track (e.g. all `mass_recruiter`), then to generic.
+- Fallback: if a company has < `RAG_MIN_COMPANY_QUESTIONS` (20) questions for the round, widen to the company's track (e.g. all `mass_recruiter`), then to generic. As built, one scope is chosen by count (company → track → generic; generic keeps the company/track rows, so it is a superset) and counts are taken before per-user exclusions.
+- Testing note: the OpenAI SDK (3.x) sends requests through `httpx2`, so respx does not intercept it; tests inject `httpx2.MockTransport` via `http_client`.
 
 ## 5. Resume personalisation
 

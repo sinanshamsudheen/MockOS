@@ -158,3 +158,6 @@ Both are produced by `cd server && uv run python scripts/export_contracts.py` (n
 - `POST /sessions` may also return `429 daily_limit_reached` (SECURITY.md §3) and `503 maintenance` when `MAINTENANCE_MODE` is on.
 - Admin question bank CRUD: `GET/POST /admin/questions`, `GET/PUT/DELETE /admin/questions/{id}`.
 - Ops: `GET /admin/sessions/active-count` (deploy guard, INFRASTRUCTURE.md §4).
+- Error codes added during implementation: `gift_code_redeemed` / `gift_code_expired` (409 on redeem), `profile_required` / 422 for consent or sessions before onboarding, `session_not_live` (409 ending a session whose pipeline never started), `wrong_phase` / `session_not_active` (409 on code run/submit outside the CODING phase), `daily_limit_reached` (429), `maintenance` (503).
+- "Active session" for `session_already_active` / capacity means an attached live pipeline; a `created` session without a WebRTC connection does not count (daily limit still applies).
+- `GET /share/{token}` returns metrics, radar, Moment of Loss and narrative but **never** the transcript (`annotated_transcript: null`), because spoken text can contain PII.

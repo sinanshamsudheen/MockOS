@@ -79,6 +79,8 @@ Priority order:
 6. **Silence nudge** → HR Manager.
 7. Default → current phase owner.
 
+**As implemented** (`interview/domain/router.py`): the list above cannot be applied literally (rule 4 always matches, making 5–6 unreachable), so the router evaluates: silence skip/nudge (only when the candidate is silent; never Stress) → deferred stress → stress rule → pending code result → handoff suggestion (if the target is allowed in the phase) → phase owner. "2 consecutive turns > 0.85" is evaluated on the EMA comfort series. A mid-answer Stress interrupt requires a long answer **and** the comfort rule (VOICE_PIPELINE §4's "or" is subsumed).
+
 After a Stress Tester turn, the next turn returns to the phase owner, and `stress_applied` resets only after a non-stress agent completes a turn.
 
 ### Phase machine (`interview/domain/phases.py`)
@@ -176,7 +178,7 @@ Route/interrupt events are generated deterministically by the router (no LLM). "
 | `pii_scrubber` | transcript chunk | `ScrubbedText` + removed entity types | FAST |
 | `question_picker` (optional) | phase + retrieved candidates + covered topics | chosen question id + adaptation note | FAST |
 
-All defined in `agents/providers/pydantic_ai_agents.py`, exposed via `agents.public`. Each has: an output model, `retries=2`, an output validator where business rules apply (e.g. scores within range, color consistent with quality), and an eval suite in `tests/evals/`.
+All defined in `agents/providers/pydantic_ai_agents.py`, exposed via `agents.public`. Each has: an output model, `retries=STRUCTURED_LLM_RETRIES` (2 → up to 3 model calls; in pydantic_ai 2.78 validator feedback arrives as a tool-return part), an output validator where business rules apply (e.g. scores within range, color consistent with quality), and an eval suite in `tests/evals/`.
 
 ## 8. Guardrails
 

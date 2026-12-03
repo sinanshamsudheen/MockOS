@@ -137,7 +137,7 @@ class Settings(BaseSettings):
 
     # --- code execution --------------------------------------------------------------
     PISTON_URL: str = "http://piston:2000"
-    PISTON_TIMEOUT_S: float = 10.0
+    PISTON_TIMEOUT_S: float = 15.0
     PISTON_RUN_TIMEOUT_MS: int = 3000
     PISTON_COMPILE_TIMEOUT_MS: int = 10000
     PISTON_MEMORY_LIMIT_BYTES: int = 256 * 1024 * 1024
