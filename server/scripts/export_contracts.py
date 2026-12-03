@@ -40,7 +40,7 @@ def build_realtime() -> dict[str, Any]:
         ("ServerMessage", server_message_adapter),
         ("ClientMessage", client_message_adapter),
     ):
-        schema = adapter.json_schema(ref_template="#/$defs/{model}")
+        schema = adapter.json_schema(ref_template="#/$defs/{model}", mode="serialization")
         defs.update(schema.pop("$defs", {}))
         unions[name] = schema
     defs.update(unions)

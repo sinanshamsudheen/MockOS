@@ -78,6 +78,9 @@ def test_realtime_unions_are_discriminated() -> None:
     defs = export_contracts.build_realtime()["$defs"]
     for name in ("ServerMessage", "ClientMessage"):
         assert defs[name]["discriminator"]["propertyName"] == "type"
+    for key, schema in defs.items():
+        if key.endswith("Message") and "type" in schema.get("properties", {}):
+            assert "type" in schema["required"], f"{key}.type must be required"
     server_types = {
         defs[k]["properties"]["type"]["const"]
         for k in defs
