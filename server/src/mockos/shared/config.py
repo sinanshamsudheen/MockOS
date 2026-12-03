@@ -125,6 +125,7 @@ class Settings(BaseSettings):
     WRITE_BEHIND_BUFFER_MAX: int = 2000
     WRITE_BEHIND_RETRY_S: float = 5.0
     REPORT_DEADLINE_S: int = 60
+    MAINTENANCE_JOB_INTERVAL_S: int = 86_400  # retention sweeps
     CHECKPOINT_RETENTION_DAYS: int = 7
     RESUME_RETENTION_DAYS: int = 180
 
@@ -159,6 +160,7 @@ class Settings(BaseSettings):
     RAG_MIN_COMPANY_QUESTIONS: int = 20
     RAG_DEDUPE_SIMILARITY: float = 0.92
     RAG_EXCLUDE_ASKED_DAYS: int = 30
+    RAG_HINT_CACHE_SIZE: int = 256
     EMBEDDING_BATCH_SIZE: int = 100
     CONTRIBUTION_ACCEPT_MIN: float = 0.6
     CONTRIBUTION_REJECT_BELOW: float = 0.4

@@ -3,10 +3,19 @@ facades (REPO_STRUCTURE.md §3.1.1). Only ``bootstrap.py`` imports this module."
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Protocol
 from uuid import UUID
 
-from mockos.modules.agents.application.public import AgentsFacade
+from mockos.modules.agents.application.public import (
+    AgentsFacade,
+    CandidateProfileResult,
+    ContributionAssessmentResult,
+    ReportNarrativeResult,
+    ScrubbedText,
+    ThoughtExplanation,
+    TurnScoreResult,
+)
 from mockos.modules.code_exec.application.ports import SessionGateInfo
 from mockos.modules.corpus.application.public import Company
 from mockos.modules.evaluation.application.ports import SessionMeta
@@ -14,7 +23,8 @@ from mockos.modules.identity.application.ports import ParsedResume
 from mockos.modules.identity.application.public import IdentityFacade
 from mockos.modules.interview.application.ports import IceServerConfig
 from mockos.modules.interview.application.public import SessionAccess
-from mockos.modules.voice.application.public import VoiceFacade
+from mockos.modules.voice.application.public import IceServerDto, VoiceFacade
+from mockos.shared.errors import ServiceUnavailableError
 from mockos.shared.types import SessionId, UserId
 
 GENERIC_RADAR_BASELINE: dict[str, float] = {
@@ -132,3 +142,84 @@ class ResumeParserFromAgents:
     async def parse(self, resume_text: str) -> ParsedResume:
         result = await self._agents.parse_resume(resume_text)
         return ParsedResume.model_validate(result.model_dump())
+
+
+# --- late binding (breaks construction cycles; set once in bootstrap) -------------------
+
+
+class LateInterview:
+    """``get_session_access`` proxy for consumers built before ``InterviewService``."""
+
+    def __init__(self) -> None:
+        self.target: _AccessSource | None = None
+
+    async def get_session_access(self, session_id: SessionId) -> SessionAccess | None:
+        if self.target is None:
+            raise ServiceUnavailableError("interview not wired")
+        return await self.target.get_session_access(session_id)
+
+
+class LateVoice:
+    """``VoiceFacade`` proxy for interview's ICE port (voice is built after interview)."""
+
+    def __init__(self) -> None:
+        self.target: VoiceFacade | None = None
+
+    def mint_ice_servers(self, session_id: SessionId) -> list[IceServerDto]:
+        if self.target is None:
+            raise ServiceUnavailableError("voice not wired")
+        return self.target.mint_ice_servers(session_id)
+
+    def active_pipelines(self) -> int:
+        return 0 if self.target is None else self.target.active_pipelines()
+
+
+# --- degraded providers when a third-party key/URL is not configured --------------------
+
+
+class _Unavailable:
+    def __init__(self, what: str) -> None:
+        self._what = what
+
+    def _fail(self) -> ServiceUnavailableError:
+        return ServiceUnavailableError(f"{self._what} is not configured")
+
+
+class UnavailableResumeStorage(_Unavailable):
+    async def upload(self, path: str, data: bytes) -> None:
+        raise self._fail()
+
+    async def remove(self, paths: list[str]) -> None:
+        raise self._fail()
+
+
+class UnavailableAuthAdmin(_Unavailable):
+    async def delete_user(self, user_id: UserId) -> None:
+        raise self._fail()
+
+
+class UnavailableEmbedder(_Unavailable):
+    async def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        raise self._fail()
+
+
+class UnavailableStructuredLlm(_Unavailable):
+    """Structured LLM calls fail fast (callers degrade: fallback narrative, no scores)."""
+
+    async def score_turn(self, prompt: str) -> TurnScoreResult:
+        raise self._fail()
+
+    async def explain_thought(self, prompt: str) -> ThoughtExplanation:
+        raise self._fail()
+
+    async def write_report(self, prompt: str) -> ReportNarrativeResult:
+        raise self._fail()
+
+    async def parse_resume(self, prompt: str) -> CandidateProfileResult:
+        raise self._fail()
+
+    async def assess_contribution(self, prompt: str) -> ContributionAssessmentResult:
+        raise self._fail()
+
+    async def scrub_pii(self, prompt: str) -> ScrubbedText:
+        raise self._fail()

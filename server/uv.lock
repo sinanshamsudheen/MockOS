@@ -1089,6 +1089,7 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "asgi-lifespan" },
+    { name = "httpx2" },
     { name = "import-linter" },
     { name = "polyfactory" },
     { name = "pytest" },
@@ -1129,6 +1130,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "asgi-lifespan", specifier = ">=2.1.0" },
+    { name = "httpx2", specifier = ">=2.17.0" },
     { name = "import-linter", specifier = ">=2.17" },
     { name = "polyfactory", specifier = ">=3.5.0" },
     { name = "pytest", specifier = ">=9.2.0" },

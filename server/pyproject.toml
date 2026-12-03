@@ -41,6 +41,7 @@ packages = ["src/mockos"]
 [dependency-groups]
 dev = [
     "asgi-lifespan>=2.1.0",
+    "httpx2>=2.17.0",
     "import-linter>=2.17",
     "polyfactory>=3.5.0",
     "pytest>=9.2.0",
@@ -149,7 +150,7 @@ id = "shared-kernel"
 name = "Shared kernel does not import modules"
 type = "forbidden"
 source_modules = ["mockos.shared"]
-forbidden_modules = ["mockos.modules", "mockos.bootstrap", "mockos.main"]
+forbidden_modules = ["mockos.modules", "mockos.bootstrap", "mockos.main", "mockos.adapters"]
 
 # 2c. Only the composition root (bootstrap/main) sees everything.
 [[tool.importlinter.contracts]]
@@ -157,7 +158,7 @@ id = "no-composition-root-imports"
 name = "Modules never import the composition root"
 type = "forbidden"
 source_modules = ["mockos.modules"]
-forbidden_modules = ["mockos.bootstrap", "mockos.main"]
+forbidden_modules = ["mockos.bootstrap", "mockos.main", "mockos.adapters", "mockos.cli"]
 
 # 3.identity: direct imports of other modules only via application.public
 [[tool.importlinter.contracts]]

@@ -88,7 +88,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         owned = container is None
-        c = container or build_container(settings)
+        c = container or await build_container(settings)
         app.state.container = c
         app.state.registry = c.registry
         await c.startup()
