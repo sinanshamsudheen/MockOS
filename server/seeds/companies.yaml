@@ -1,0 +1,153 @@
+# Company and track profiles (PRD §5.9 coverage table, corpus.companies.profile).
+# Team-written structure only. Radar baselines and phase plans are starting values to be
+# tuned by the team. Owners are speaking agents: technical | hr | stress.
+companies:
+  - slug: tcs-nqt
+    name: TCS NQT
+    tracks: [mass_recruiter]
+    profile:
+      difficulty: easy
+      round_types: [aptitude, verbal, programming_logic, dsa, hr]
+      branches: [cs, ece, mech]
+      radar_baseline: {technical_depth: 0.5, problem_decomposition: 0.5, communication_clarity: 0.6, pressure_handling: 0.5, cultural_fit: 0.6, structured_thinking: 0.5}
+      phase_plan:
+        - {phase: aptitude, minutes: 15, owner: technical}
+        - {phase: dsa, minutes: 15, owner: technical}
+        - {phase: hr, minutes: 10, owner: hr}
+  - slug: infosys-infytq
+    name: Infosys InfyTQ
+    tracks: [mass_recruiter]
+    profile:
+      difficulty: easy
+      round_types: [python_java_fundamentals, pseudocode, puzzle_dsa, hr]
+      branches: [cs, ece]
+      radar_baseline: {technical_depth: 0.5, problem_decomposition: 0.55, communication_clarity: 0.6, pressure_handling: 0.5, cultural_fit: 0.6, structured_thinking: 0.55}
+      phase_plan:
+        - {phase: core, minutes: 15, owner: technical}
+        - {phase: dsa, minutes: 15, owner: technical}
+        - {phase: hr, minutes: 10, owner: hr}
+  - slug: wipro-nlth
+    name: Wipro NLTH
+    tracks: [mass_recruiter]
+    profile:
+      difficulty: medium
+      round_types: [aptitude, dsa, communication, hr]
+      branches: [cs, ece, mech]
+      radar_baseline: {technical_depth: 0.5, problem_decomposition: 0.55, communication_clarity: 0.65, pressure_handling: 0.5, cultural_fit: 0.6, structured_thinking: 0.5}
+      phase_plan:
+        - {phase: aptitude, minutes: 15, owner: technical}
+        - {phase: dsa, minutes: 15, owner: technical}
+        - {phase: hr, minutes: 15, owner: hr}
+  - slug: cognizant-genc
+    name: Cognizant GenC
+    tracks: [mass_recruiter]
+    profile:
+      difficulty: medium
+      round_types: [aptitude, dsa, communication, hr]
+      branches: [cs, ece, mech]
+      radar_baseline: {technical_depth: 0.5, problem_decomposition: 0.5, communication_clarity: 0.65, pressure_handling: 0.5, cultural_fit: 0.6, structured_thinking: 0.5}
+      phase_plan:
+        - {phase: aptitude, minutes: 15, owner: technical}
+        - {phase: dsa, minutes: 15, owner: technical}
+        - {phase: hr, minutes: 15, owner: hr}
+  - slug: amazon-india
+    name: Amazon India
+    tracks: [faang]
+    profile:
+      difficulty: hard
+      round_types: [leadership_principles, dsa, system_design]
+      branches: [cs]
+      behavioral_framework: amazon_leadership_principles
+      radar_baseline: {technical_depth: 0.7, problem_decomposition: 0.7, communication_clarity: 0.65, pressure_handling: 0.7, cultural_fit: 0.8, structured_thinking: 0.7}
+      phase_plan:
+        - {phase: intro, minutes: 5, owner: hr}
+        - {phase: dsa, minutes: 20, owner: technical}
+        - {phase: system_design, minutes: 15, owner: technical}
+        - {phase: hr, minutes: 15, owner: hr}
+  - slug: google-india
+    name: Google India
+    tracks: [faang, mango]
+    profile:
+      difficulty: hard
+      round_types: [dsa, cs_fundamentals, system_design, hr]
+      branches: [cs]
+      behavioral_framework: STAR
+      radar_baseline: {technical_depth: 0.75, problem_decomposition: 0.7, communication_clarity: 0.6, pressure_handling: 0.65, cultural_fit: 0.6, structured_thinking: 0.75}
+      phase_plan:
+        - {phase: dsa, minutes: 25, owner: technical}
+        - {phase: system_design, minutes: 15, owner: technical}
+        - {phase: hr, minutes: 10, owner: hr}
+  - slug: meta
+    name: Meta
+    tracks: [faang, mango]
+    profile:
+      difficulty: hard
+      round_types: [coding_speed, scale_systems, product_sense, hr]
+      branches: [cs]
+      behavioral_framework: STAR
+      radar_baseline: {technical_depth: 0.7, problem_decomposition: 0.7, communication_clarity: 0.65, pressure_handling: 0.75, cultural_fit: 0.6, structured_thinking: 0.7}
+      phase_plan:
+        - {phase: dsa, minutes: 25, owner: technical}
+        - {phase: system_design, minutes: 20, owner: technical}
+        - {phase: hr, minutes: 10, owner: hr}
+  - slug: nvidia
+    name: Nvidia
+    tracks: [mango]
+    profile:
+      difficulty: hard
+      round_types: [cuda, parallel_computing, gpu_architecture, vlsi, dsa]
+      branches: [cs, ece]
+      radar_baseline: {technical_depth: 0.8, problem_decomposition: 0.7, communication_clarity: 0.6, pressure_handling: 0.6, cultural_fit: 0.55, structured_thinking: 0.7}
+      phase_plan:
+        - {phase: core, minutes: 25, owner: technical}
+        - {phase: coding, minutes: 20, owner: technical}
+        - {phase: hr, minutes: 10, owner: hr}
+  - slug: openai
+    name: OpenAI
+    tracks: [mango]
+    profile:
+      difficulty: hard
+      round_types: [ml_theory, research_taste, python, model_reasoning]
+      branches: [cs]
+      radar_baseline: {technical_depth: 0.85, problem_decomposition: 0.75, communication_clarity: 0.65, pressure_handling: 0.6, cultural_fit: 0.6, structured_thinking: 0.75}
+      phase_plan:
+        - {phase: core, minutes: 25, owner: technical}
+        - {phase: coding, minutes: 20, owner: technical}
+        - {phase: hr, minutes: 10, owner: hr}
+  - slug: apple
+    name: Apple
+    tracks: [faang, mango]
+    profile:
+      difficulty: medium
+      round_types: [privacy_design, hw_sw_integration, swift, dsa, hr]
+      branches: [cs, ece]
+      behavioral_framework: STAR
+      radar_baseline: {technical_depth: 0.7, problem_decomposition: 0.65, communication_clarity: 0.7, pressure_handling: 0.6, cultural_fit: 0.7, structured_thinking: 0.65}
+      phase_plan:
+        - {phase: core, minutes: 20, owner: technical}
+        - {phase: dsa, minutes: 15, owner: technical}
+        - {phase: hr, minutes: 15, owner: hr}
+  - slug: ece-path
+    name: ECE path (VLSI, Embedded C, CUDA, DSP)
+    tracks: [branch_path]
+    profile:
+      difficulty: medium
+      round_types: [vlsi_rtl, embedded_c, cuda, dsp, it_offcampus]
+      branches: [ece]
+      radar_baseline: {technical_depth: 0.7, problem_decomposition: 0.6, communication_clarity: 0.6, pressure_handling: 0.5, cultural_fit: 0.6, structured_thinking: 0.6}
+      phase_plan:
+        - {phase: core, minutes: 25, owner: technical}
+        - {phase: aptitude, minutes: 10, owner: technical}
+        - {phase: hr, minutes: 10, owner: hr}
+  - slug: mech-path
+    name: Mech path (core engineering, IT off-campus)
+    tracks: [branch_path]
+    profile:
+      difficulty: easy
+      round_types: [core_engineering, aptitude, it_offcampus, hr]
+      branches: [mech]
+      radar_baseline: {technical_depth: 0.5, problem_decomposition: 0.5, communication_clarity: 0.6, pressure_handling: 0.5, cultural_fit: 0.6, structured_thinking: 0.5}
+      phase_plan:
+        - {phase: aptitude, minutes: 15, owner: technical}
+        - {phase: core, minutes: 15, owner: technical}
+        - {phase: hr, minutes: 10, owner: hr}

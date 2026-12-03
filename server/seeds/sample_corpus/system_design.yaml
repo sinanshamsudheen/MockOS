@@ -1,0 +1,27 @@
+# Team-written generic system design questions (no scraped content).
+questions:
+  - round_type: system_design
+    topic: url_shortener
+    difficulty: medium
+    prompt: Design a URL shortener that handles a high read-to-write ratio.
+    reference_notes: Clarify scale and expiry first. Cover ID generation (base62 of a counter or hash), a key-value store for lookup, caching hot links, and redirect status codes. Discuss analytics as a separate write path.
+  - round_type: system_design
+    topic: rate_limiter
+    difficulty: medium
+    prompt: Design a rate limiter for a public API shared across many servers.
+    reference_notes: Token bucket or sliding window counters. Central store for shared counts, atomic increments, and the trade-off between accuracy and latency. Discuss behaviour when the store is unavailable.
+  - round_type: system_design
+    topic: chat
+    difficulty: hard
+    prompt: Design a one-to-one chat service that delivers messages in order and works across flaky mobile networks.
+    reference_notes: WebSocket or long polling gateways, per-conversation sequence numbers, durable message store, acknowledgements and retries, and offline sync on reconnect. Discuss fan-out only if group chat is in scope.
+  - round_type: system_design
+    topic: caching
+    difficulty: easy
+    prompt: When would you add a cache in front of a database, and what can go wrong?
+    reference_notes: Read-heavy or expensive queries. Cover invalidation strategies, cache stampede, stale reads and TTL choice. A good answer names one concrete invalidation approach.
+  - round_type: system_design
+    topic: file_storage
+    difficulty: hard
+    prompt: Design a service that stores user-uploaded files and serves them globally.
+    reference_notes: Object storage for blobs with metadata in a database, chunked uploads, content-addressed deduplication as an option, CDN for reads, and signed URLs for access control.

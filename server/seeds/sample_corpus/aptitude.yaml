@@ -1,0 +1,22 @@
+# Team-written generic aptitude and logic questions (no scraped content).
+questions:
+  - round_type: aptitude
+    topic: percentages
+    difficulty: easy
+    prompt: A price rises by 20 percent and then falls by 20 percent. What is the net change in the price?
+    reference_notes: The final price is 0.8 x 1.2 = 0.96 of the original, a net decrease of 4 percent. Candidates often answer zero. Check that they reason with the base changing.
+  - round_type: aptitude
+    topic: time_and_work
+    difficulty: medium
+    prompt: A can finish a task in 10 days and B in 15 days. They work together for 3 days, then A leaves. How many more days does B need?
+    reference_notes: Combined rate 1/10 + 1/15 = 1/6 per day, so 3 days complete half. B alone needs the remaining half at 1/15 per day, which is 7.5 days.
+  - round_type: aptitude
+    topic: series
+    difficulty: easy
+    prompt: Find the next number in the series 2, 6, 12, 20, 30, ...
+    reference_notes: Differences are 4, 6, 8, 10, so the next term is 42. Pattern is n(n+1). Encourage stating the rule rather than guessing.
+  - round_type: aptitude
+    topic: logical_reasoning
+    difficulty: medium
+    prompt: Five people sit in a row. Ravi is not at either end. Meera sits immediately left of Asha. Describe one valid arrangement and explain how you narrowed the options.
+    reference_notes: Use the constraints to fix positions step by step. Any valid arrangement with a clear elimination argument is acceptable. Reward structured reasoning over speed.

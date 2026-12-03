@@ -1,0 +1,32 @@
+# Team-written generic core CS and engineering questions (no scraped content).
+questions:
+  - round_type: core
+    topic: operating_systems
+    difficulty: easy
+    prompt: What is the difference between a process and a thread?
+    reference_notes: Process has its own address space and resources; threads share the address space of their process and have their own stack and registers. Context switching cost and communication are the practical differences.
+  - round_type: core
+    topic: dbms
+    difficulty: easy
+    prompt: Explain the ACID properties with an example from a bank transfer.
+    reference_notes: Atomicity (all or nothing), Consistency (invariants hold), Isolation (concurrent transactions do not interfere), Durability (committed data survives crashes). The transfer example should show the debit and credit as one transaction.
+  - round_type: core
+    topic: networking
+    difficulty: medium
+    prompt: What happens between typing a URL in a browser and the page appearing?
+    reference_notes: DNS resolution, TCP handshake, TLS handshake, HTTP request and response, rendering. Look for a layered explanation and the role of caching at each step.
+  - round_type: core
+    topic: oop
+    difficulty: easy
+    prompt: What is polymorphism, and how does it differ between compile time and run time?
+    reference_notes: Compile time through overloading and generics; run time through overriding and dynamic dispatch. A good answer gives a concrete example of each.
+  - round_type: core
+    topic: memory
+    difficulty: medium
+    prompt: Why can a cache-friendly loop run much faster than one that touches the same number of elements in a different order?
+    reference_notes: Spatial locality and cache lines. Row-major traversal of a 2D array is sequential in memory. Mention prefetching and that complexity analysis ignores this constant factor.
+  - round_type: core
+    topic: digital_electronics
+    difficulty: medium
+    prompt: Explain the difference between a combinational circuit and a sequential circuit, with one example of each.
+    reference_notes: Combinational output depends only on current inputs (adder, multiplexer). Sequential output depends on stored state (flip-flop, counter). Clock and memory elements are the key distinction.

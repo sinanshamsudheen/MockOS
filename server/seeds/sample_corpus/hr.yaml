@@ -1,0 +1,27 @@
+# Team-written generic behavioural questions (no scraped content).
+questions:
+  - round_type: hr
+    topic: introduction
+    difficulty: easy
+    prompt: Walk us through your background and why you chose this role.
+    reference_notes: A structured two-minute story - education, one or two projects, and a clear link to the role. Penalise long chronological recitations and reward a point of view.
+  - round_type: hr
+    topic: conflict
+    difficulty: medium
+    prompt: Tell us about a time you disagreed with a teammate. How did you resolve it?
+    reference_notes: STAR structure. The candidate should show listening, a concrete resolution and what they changed afterwards. Watch for blame placed entirely on the other person.
+  - round_type: hr
+    topic: failure
+    difficulty: medium
+    prompt: Describe a project or assignment that did not go as planned. What did you learn?
+    reference_notes: Clear ownership of the failure, a specific lesson, and evidence that the behaviour changed. Generic answers without a concrete example score low on this question.
+  - round_type: hr
+    topic: teamwork
+    difficulty: easy
+    prompt: Describe a time you helped a teammate who was struggling.
+    reference_notes: Specific action taken and its outcome. Strong answers show empathy and a practical step, not just goodwill.
+  - round_type: hr
+    topic: motivation
+    difficulty: easy
+    prompt: Where do you see yourself in three years, and how does this role fit in?
+    reference_notes: Realistic goals with a coherent link to the role and the company. Check that the answer shows curiosity about growth rather than a fixed title.

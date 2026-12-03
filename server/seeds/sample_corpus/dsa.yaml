@@ -1,0 +1,52 @@
+# Team-written generic DSA questions (no scraped content). reference_notes = what a good answer covers.
+questions:
+  - round_type: dsa
+    topic: arrays
+    difficulty: easy
+    prompt: Given an array of integers, find the two numbers that add up to a target value. Return their indices.
+    reference_notes: Hash map from value to index in one pass, O(n) time and O(n) space. Mention the brute-force O(n^2) first and why it is slower. Handle duplicates and the no-answer case.
+  - round_type: dsa
+    topic: arrays
+    difficulty: easy
+    prompt: Rotate an array of n elements to the right by k steps without using extra array space.
+    reference_notes: Reverse the whole array, then reverse the first k and the remaining n-k elements. O(n) time, O(1) space. Reduce k modulo n first.
+  - round_type: dsa
+    topic: strings
+    difficulty: easy
+    prompt: Check whether a string is a palindrome, ignoring case and non-alphanumeric characters.
+    reference_notes: Two pointers moving inward, skipping characters that are not letters or digits. O(n) time, O(1) extra space.
+  - round_type: dsa
+    topic: strings
+    difficulty: medium
+    prompt: Find the length of the longest substring without repeating characters.
+    reference_notes: Sliding window with a last-seen index map. O(n). Explain why the left pointer only moves forward. Mention the character set size as a constant.
+  - round_type: dsa
+    topic: hashing
+    difficulty: medium
+    prompt: Group a list of words so that anagrams appear together.
+    reference_notes: Use a sorted-letters key (O(k log k) per word) or a 26-count signature. Discuss the trade-off and the output order being unspecified.
+  - round_type: dsa
+    topic: linked_list
+    difficulty: easy
+    prompt: Reverse a singly linked list, both iteratively and recursively.
+    reference_notes: Three-pointer iterative reversal in O(n) time and O(1) space. Recursive version uses O(n) stack. Check edge cases - empty list and single node.
+  - round_type: dsa
+    topic: linked_list
+    difficulty: medium
+    prompt: Detect whether a linked list contains a cycle, and find where the cycle begins.
+    reference_notes: Floyd's tortoise and hare for detection in O(n) time, O(1) space. For the start of the cycle, reset one pointer to the head and move both one step at a time.
+  - round_type: dsa
+    topic: trees
+    difficulty: easy
+    prompt: Compute the maximum depth of a binary tree.
+    reference_notes: Recursive DFS returning 1 + max(left, right), base case null returns 0. O(n) time, O(h) stack. A BFS level count is an alternative.
+  - round_type: dsa
+    topic: trees
+    difficulty: medium
+    prompt: Return the level-order traversal of a binary tree as a list of lists.
+    reference_notes: BFS with a queue, processing one level per iteration by capturing the queue length. O(n). Mention the zigzag variant as a follow-up.
+  - round_type: dsa
+    topic: graphs
+    difficulty: medium
+    prompt: Given a grid of land and water cells, count the number of islands.
+    reference_notes: DFS or BFS flood fill that marks visited cells. O(rows x cols). Discuss modifying the grid versus a visited set, and recursion depth on large grids.
