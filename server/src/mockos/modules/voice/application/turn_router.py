@@ -10,10 +10,16 @@ from mockos.modules.interview.application.public import (
     Route,
     RouteReason,
     TranscriptAppend,
+    TurnLatency,
     TurnSignals,
     WordTiming,
 )
-from mockos.modules.voice.application.ports import RouteDecision, TranscriptSegment, TurnPlan
+from mockos.modules.voice.application.ports import (
+    RouteDecision,
+    TranscriptSegment,
+    TurnPlan,
+    TurnRecord,
+)
 from mockos.shared.types import AgentId, SessionId
 
 
@@ -88,3 +94,17 @@ class InterviewTurnRouter:
 
     def last_agent_utterance(self, session_id: SessionId) -> tuple[AgentId, str] | None:
         return self._interview.last_agent_utterance(session_id)
+
+    def record_turn_latency(self, session_id: SessionId, record: TurnRecord) -> None:
+        self._interview.record_turn_latency(
+            session_id,
+            TurnLatency(
+                eot_ms=record.eot_ms,
+                first_audio_ms=record.first_audio_ms,
+                eager_eot_ms=record.eager_eot_ms,
+                speculation_hit=record.speculation_hit,
+            ),
+        )
+
+    def add_usage(self, session_id: SessionId, llm_tokens: int, tts_chars: int) -> None:
+        self._interview.add_usage(session_id, llm_tokens, tts_chars)

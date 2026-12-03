@@ -176,6 +176,15 @@ class TranscriptSegment(_Dto):
     words: tuple[WordTime, ...] = ()
 
 
+class TurnRecord(_Dto):
+    """One turn's latency, session-relative ms (ARCHITECTURE.md §7)."""
+
+    eot_ms: int
+    first_audio_ms: int | None = None
+    eager_eot_ms: int | None = None
+    speculation_hit: bool = False
+
+
 class TurnRouter(Protocol):
     """What the Pipecat processors need from the interview module. Implemented by
     ``InterviewTurnRouter`` (application layer) over ``InterviewFacade``. Audio-path methods
@@ -202,3 +211,16 @@ class TurnRouter(Protocol):
     def append_transcript(self, session_id: SessionId, segment: TranscriptSegment) -> int: ...
 
     def last_agent_utterance(self, session_id: SessionId) -> tuple[AgentId, str] | None: ...
+
+    def record_turn_latency(self, session_id: SessionId, record: TurnRecord) -> None: ...
+
+    def add_usage(self, session_id: SessionId, llm_tokens: int, tts_chars: int) -> None: ...
+
+
+class SpokenPolicy(Protocol):
+    """Stress deny-list check on spoken output (AI_AGENTS.md §8). Implemented over
+    ``agents.public.AgentsFacade.postprocess_spoken`` by ``application/spoken_policy.py``."""
+
+    regenerate_instruction: str
+
+    def is_blocked(self, agent: AgentId, text: str) -> bool: ...

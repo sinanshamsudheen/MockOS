@@ -32,6 +32,20 @@ from mockos.shared.types import AgentId, Speaker
 from .processor_fakes import SPEECH, FakeClock, Passthrough, RecordingTurns, ids
 
 
+class _Allow:
+    regenerate_instruction = "stricter"
+
+    def is_blocked(self, agent: AgentId, text: str) -> bool:
+        return False
+
+
+ALLOW = _Allow()
+
+
+async def _no_regen(instruction: str) -> None:
+    return None
+
+
 def _spoken(texts: list[str]) -> str:
     return " ".join("".join(texts).split())
 
@@ -39,7 +53,9 @@ def _spoken(texts: list[str]) -> str:
 async def test_guardrail_strips_markdown_and_handoff_tags_across_chunks() -> None:
     """VOICE_PIPELINE/AI_AGENTS §8: no markdown or handoff markup reaches TTS."""
     down, _ = await run_test(
-        SpokenGuardrail(speech=SPEECH, route_state=TurnRouteState()),
+        SpokenGuardrail(
+            speech=SPEECH, route_state=TurnRouteState(), policy=ALLOW, regenerate=_no_regen
+        ),
         frames_to_send=[
             LLMFullResponseStartFrame(),
             LLMTextFrame("Hello **wor"),
@@ -64,7 +80,10 @@ async def test_guardrail_caps_spoken_words_per_response() -> None:
         LLMFullResponseEndFrame(),
     ]
     down, _ = await run_test(
-        SpokenGuardrail(speech=speech, route_state=TurnRouteState()), frames_to_send=frames
+        SpokenGuardrail(
+            speech=speech, route_state=TurnRouteState(), policy=ALLOW, regenerate=_no_regen
+        ),
+        frames_to_send=frames,
     )
     texts = [f.text for f in down if isinstance(f, LLMTextFrame)]
     assert _spoken(texts) == "one two three four five again a b"

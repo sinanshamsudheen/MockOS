@@ -16,17 +16,10 @@ from pipecat.frames.frames import (
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 
 from mockos.modules.voice.application.ports import SpeechConfig, TurnRouter
+from mockos.modules.voice.providers.pipecat.flux_payload import end_of_turn_confidence
 from mockos.modules.voice.providers.pipecat.route_state import TurnLatencyRecorder, TurnRouteState
 from mockos.shared.clock import SessionClock
 from mockos.shared.types import SessionId
-
-
-def eot_confidence(result: object) -> float:
-    if isinstance(result, dict):
-        value = result.get("end_of_turn_confidence")
-        if isinstance(value, (int, float)) and not isinstance(value, bool):
-            return float(value)
-    return 0.0
 
 
 class SpeculativeTurnProcessor(FrameProcessor):
@@ -52,7 +45,7 @@ class SpeculativeTurnProcessor(FrameProcessor):
         await super().process_frame(frame, direction)
         forward = True
         if isinstance(frame, EagerTranscriptionFrame):
-            forward = self._on_eager(eot_confidence(frame.result))
+            forward = self._on_eager(end_of_turn_confidence(frame.result))
         elif isinstance(frame, UserTurnResponseCancelFrame):
             self._on_cancel()
         elif isinstance(frame, ProposedUserStoppedSpeakingFrame):

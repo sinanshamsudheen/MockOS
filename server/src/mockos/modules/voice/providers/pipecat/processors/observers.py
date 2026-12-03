@@ -12,6 +12,7 @@ from pipecat.frames.frames import (
     BotStoppedSpeakingFrame,
     EagerTranscriptionFrame,
     LLMTextFrame,
+    MetricsFrame,
     ProposedUserStartedSpeakingFrame,
     ProposedUserStoppedSpeakingFrame,
     TranscriptionFrame,
@@ -19,15 +20,16 @@ from pipecat.frames.frames import (
     TTSStartedFrame,
     TTSTextFrame,
 )
+from pipecat.metrics.metrics import LLMUsageMetricsData, TTSUsageMetricsData
 from pipecat.observers.base_observer import BaseObserver, FramePushed
 
 from mockos.modules.voice.application.ports import (
     TranscriptSegment,
+    TurnRecord,
     TurnRouter,
-    WordTime,
 )
 from mockos.modules.voice.domain.latency import TurnLatency
-from mockos.modules.voice.providers.pipecat.processors.speculative_turn import eot_confidence
+from mockos.modules.voice.providers.pipecat.flux_payload import word_times
 from mockos.modules.voice.providers.pipecat.route_state import TurnLatencyRecorder, TurnRouteState
 from mockos.shared.clock import SessionClock
 from mockos.shared.types import SessionId, Speaker
@@ -40,11 +42,15 @@ class TurnLatencyObserver(BaseObserver):
         clock: SessionClock,
         recorder: TurnLatencyRecorder,
         route_state: TurnRouteState,
+        turns: TurnRouter | None = None,
+        session_id: SessionId | None = None,
     ) -> None:
         super().__init__()
         self._clock = clock
         self._recorder = recorder
         self._route_state = route_state  # reserved: the latency marks do not depend on routing
+        self._turns = turns
+        self._session_id = session_id
         self._turn_id = 0
         self._eager_ms: int | None = None
         self._eot_ms: int | None = None
@@ -79,17 +85,27 @@ class TurnLatencyObserver(BaseObserver):
             self._recorder.speculation_committed += 1
             self._recorder.speculation_pending = False
             self._recorder.turn_hit = True
-        self._recorder.finish_turn(
-            TurnLatency(
-                turn_id=self._turn_id,
-                eager_eot_ms=self._eager_ms,
-                eot_ms=self._eot_ms,
-                llm_first_token_ms=self._llm_ms,
-                tts_first_byte_ms=self._tts_ms,
-                audio_out_ms=now,
-                speculation_hit=self._recorder.turn_hit,
-            )
+        turn = TurnLatency(
+            turn_id=self._turn_id,
+            eager_eot_ms=self._eager_ms,
+            eot_ms=self._eot_ms,
+            llm_first_token_ms=self._llm_ms,
+            tts_first_byte_ms=self._tts_ms,
+            audio_out_ms=now,
+            speculation_hit=self._recorder.turn_hit,
         )
+        self._recorder.finish_turn(turn)
+        if self._turns is not None and self._session_id is not None and turn.eot_ms is not None:
+            # Numbers only: no transcript text leaves the pipeline (ARCHITECTURE.md §7).
+            self._turns.record_turn_latency(
+                self._session_id,
+                TurnRecord(
+                    eot_ms=turn.eot_ms,
+                    first_audio_ms=turn.audio_out_ms,
+                    eager_eot_ms=turn.eager_eot_ms,
+                    speculation_hit=bool(turn.speculation_hit),
+                ),
+            )
         self._recorder.turn_hit = None
         self._active = False
         self._eager_ms = None
@@ -160,45 +176,30 @@ class TranscriptObserver(BaseObserver):
                 text=text,
                 start_ms=start,
                 end_ms=now,
-                words=_word_times(frame.result, start, now),
+                words=word_times(
+                    frame.result, origin_ms=0, default_start_ms=start, default_end_ms=now
+                ),
             ),
         )
 
 
-def _word_times(result: object, default_start: int, default_end: int) -> tuple[WordTime, ...]:
-    """Flux ``result["words"]``: times may be ``start_ms``/``end_ms`` ints or ``start``/``end``
-    seconds; any missing time falls back to the turn bounds."""
-    if not isinstance(result, dict):
-        return ()
-    raw = result.get("words")
-    if not isinstance(raw, list):
-        return ()
-    words: list[WordTime] = []
-    for item in raw:
-        if not isinstance(item, dict):
-            continue
-        word = item.get("word")
-        if not isinstance(word, str) or not word:
-            continue
-        words.append(
-            WordTime(
-                word=word,
-                start_ms=_ms(item, "start_ms", "start", default_start),
-                end_ms=_ms(item, "end_ms", "end", default_end),
-                confidence=min(
-                    1.0,
-                    max(0.0, eot_confidence({"end_of_turn_confidence": item.get("confidence")})),
-                ),
-            )
-        )
-    return tuple(words)
+class UsageObserver(BaseObserver):
+    """Pipecat usage metrics -> budgets (NFR-COST-1): LLM total tokens and TTS characters."""
 
+    def __init__(self, *, turns: TurnRouter, session_id: SessionId) -> None:
+        super().__init__()
+        self._turns = turns
+        self._session_id = session_id
 
-def _ms(item: dict[object, object], ms_key: str, sec_key: str, default: int) -> int:
-    ms = item.get(ms_key)
-    if isinstance(ms, int) and not isinstance(ms, bool):
-        return ms
-    sec = item.get(sec_key)
-    if isinstance(sec, (int, float)) and not isinstance(sec, bool):
-        return round(float(sec) * 1000)
-    return default
+    async def on_push_frame(self, data: FramePushed) -> None:
+        if not data.first_push or not isinstance(data.frame, MetricsFrame):
+            return
+        tokens = 0
+        chars = 0
+        for item in data.frame.data:
+            if isinstance(item, LLMUsageMetricsData):
+                tokens += item.value.total_tokens
+            elif isinstance(item, TTSUsageMetricsData):
+                chars += item.value
+        if tokens or chars:
+            self._turns.add_usage(self._session_id, tokens, chars)

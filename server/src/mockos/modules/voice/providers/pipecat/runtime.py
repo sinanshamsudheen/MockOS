@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from pipecat.frames.frames import TTSSpeakFrame
+from pipecat.frames.frames import Frame, TTSSpeakFrame
 from pipecat.pipeline.worker import PipelineWorker
 from pipecat.processors.frame_processor import FrameDirection
 from pipecat.processors.frameworks.rtvi.frames import RTVIServerMessageFrame
@@ -33,6 +33,10 @@ class PipecatSessionRuntime:
 
     async def run(self) -> None:
         await self._runner.run(self._worker, auto_end=False)
+
+    async def queue(self, frame: Frame) -> None:
+        """Push a control frame from the start of the pipeline (retries, fallbacks)."""
+        await self._worker.queue_frame(frame)
 
     async def send(self, payload: ServerPayload) -> None:
         # RTVIProcessor sits upstream of the processors, so server messages travel upstream.

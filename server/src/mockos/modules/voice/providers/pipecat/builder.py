@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import cast
 
-from pipecat.frames.frames import ErrorFrame
+from pipecat.frames.frames import ErrorFrame, Frame, LLMMessagesAppendFrame
 from pipecat.observers.base_observer import BaseObserver, FramePushed
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
@@ -21,7 +21,7 @@ from pipecat.transports.base_transport import TransportParams
 from pipecat.transports.smallwebrtc.connection import SmallWebRTCConnection
 from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
 
-from mockos.modules.voice.application.messages import notice_payload
+from mockos.modules.voice.application.messages import ServerPayload, notice_payload
 from mockos.modules.voice.application.ports import (
     ClientCommand,
     ClientCommandKind,
@@ -29,8 +29,10 @@ from mockos.modules.voice.application.ports import (
     SessionBinding,
     SessionRuntime,
     SessionRuntimeFactory,
+    SpokenPolicy,
     TurnRouter,
 )
+from mockos.modules.voice.providers.pipecat.degradation import DegradationHandler, ServiceWatchdog
 from mockos.modules.voice.providers.pipecat.processors import (
     AgentSwitcher,
     InterruptArbiter,
@@ -41,6 +43,7 @@ from mockos.modules.voice.providers.pipecat.processors import (
     TranscriptObserver,
     TurnLatencyObserver,
 )
+from mockos.modules.voice.providers.pipecat.processors.observers import UsageObserver
 from mockos.modules.voice.providers.pipecat.route_state import TurnLatencyRecorder, TurnRouteState
 from mockos.modules.voice.providers.pipecat.runtime import PipecatSessionRuntime
 from mockos.shared.clock import SessionClock
@@ -72,39 +75,49 @@ def client_command_from_rtvi(kind: str, data: object) -> ClientCommand | None:
     )
 
 
-class _Notifier:
-    """Sends ``session.notice`` into the running pipeline. Late-bound: the runtime exists only
-    after the pipeline is built."""
+class _Late:
+    """Late binding: callbacks given to processors exist before the runtime does."""
 
     def __init__(self) -> None:
         self.runtime: PipecatSessionRuntime | None = None
 
-    async def __call__(self, level: str, code: str, message: str) -> None:
+    async def queue(self, frame: Frame) -> None:
         if self.runtime is not None:
-            await self.runtime.send(notice_payload(level, code, message))
+            await self.runtime.queue(frame)
+
+    async def send(self, payload: ServerPayload) -> None:
+        if self.runtime is not None:
+            await self.runtime.send(payload)
 
 
-class _ErrorNoticeObserver(BaseObserver):
-    """LLM errors -> ``llm_unavailable`` notice (ARCHITECTURE.md §6). Retries are handled by
-    the LLM service and the context watchdog; this only tells the candidate."""
+class _SttErrorObserver(BaseObserver):
+    """Flux errors -> ``stt_reconnecting``; an unusable processor -> ``stt_unavailable``
+    (ARCHITECTURE.md §6). Pipecat's websocket layer owns the bounded reconnect."""
 
-    def __init__(self, notify: _Notifier) -> None:
+    def __init__(self, late: _Late) -> None:
         super().__init__()
-        self._notify = notify
+        self._late = late
 
     async def on_push_frame(self, data: FramePushed) -> None:
-        if (
-            data.first_push
-            and isinstance(data.frame, ErrorFrame)
-            and isinstance(data.source, OpenAILLMService)
-        ):
-            await self._notify("error", "llm_unavailable", "The interviewer is slow to respond.")
+        if not (data.first_push and isinstance(data.frame, ErrorFrame)):
+            return
+        if not isinstance(data.source, DeepgramFluxSTTService):
+            return
+        if data.source.is_usable:
+            await self._late.send(
+                notice_payload("warning", "stt_reconnecting", "Speech recognition is reconnecting.")
+            )
+        else:
+            await self._late.send(
+                notice_payload("error", "stt_unavailable", "Speech recognition is unavailable.")
+            )
 
 
 class PipecatRuntimeFactory(SessionRuntimeFactory):
-    def __init__(self, *, keys: ProviderKeys, turns: TurnRouter) -> None:
+    def __init__(self, *, keys: ProviderKeys, turns: TurnRouter, policy: SpokenPolicy) -> None:
         self._keys = keys
         self._turns = turns
+        self._policy = policy
 
     def create(
         self, binding: SessionBinding, connection: object, hooks: RuntimeHooks
@@ -115,7 +128,7 @@ class PipecatRuntimeFactory(SessionRuntimeFactory):
         clock = SessionClock(offset_ms=binding.live.resumed_from_ms)
         route_state = TurnRouteState()
         recorder = TurnLatencyRecorder()
-        notify = _Notifier()
+        late = _Late()
 
         stt = DeepgramFluxSTTService(
             api_key=self._keys.deepgram_api_key,
@@ -177,11 +190,21 @@ class PipecatRuntimeFactory(SessionRuntimeFactory):
                 ),
                 pair.user(),
                 llm,
-                SpokenGuardrail(speech=speech, route_state=route_state),
+                SpokenGuardrail(
+                    speech=speech,
+                    route_state=route_state,
+                    policy=self._policy,
+                    regenerate=lambda instruction: late.queue(_regenerate(instruction)),
+                ),
                 tts,
                 transport.output(),
                 pair.assistant(),
             ]
+        )
+        handler = DegradationHandler(
+            downstream=late,
+            loaded_agent=lambda: route_state.loaded_agent,
+            now_ms=clock.now_ms,
         )
         worker = PipelineWorker(
             pipeline,
@@ -192,11 +215,21 @@ class PipecatRuntimeFactory(SessionRuntimeFactory):
             ),
             observers=[
                 RTVIObserver(rtvi),
-                TurnLatencyObserver(clock=clock, recorder=recorder, route_state=route_state),
+                TurnLatencyObserver(
+                    clock=clock,
+                    recorder=recorder,
+                    route_state=route_state,
+                    turns=turns,
+                    session_id=session_id,
+                ),
                 TranscriptObserver(
                     turns=turns, session_id=session_id, clock=clock, route_state=route_state
                 ),
-                _ErrorNoticeObserver(notify),
+                UsageObserver(turns=turns, session_id=session_id),
+                ServiceWatchdog(
+                    first_byte_timeout_s=speech.tts_first_byte_timeout_s, handler=handler
+                ),
+                _SttErrorObserver(late),
             ],
             rtvi_processor=rtvi,
         )
@@ -204,7 +237,7 @@ class PipecatRuntimeFactory(SessionRuntimeFactory):
             worker=worker,
             last_utterance=lambda: _last_text(turns, session_id),
         )
-        notify.runtime = runtime
+        late.runtime = runtime
 
         @transport.event_handler("on_client_connected")
         async def _connected(_transport: object, _conn: object) -> None:
@@ -220,11 +253,13 @@ class PipecatRuntimeFactory(SessionRuntimeFactory):
             if command is not None:
                 await hooks.on_client_command(session_id, command)
 
-        @stt.event_handler("on_connection_error")
-        async def _stt_error(_service: object, _error: str) -> None:
-            await notify("warning", "stt_reconnecting", "Speech recognition is reconnecting.")
-
         return runtime
+
+
+def _regenerate(instruction: str) -> Frame:
+    return LLMMessagesAppendFrame(
+        messages=[{"role": "developer", "content": instruction}], run_llm=True
+    )
 
 
 def _last_text(turns: TurnRouter, session_id: SessionId) -> str | None:

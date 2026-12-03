@@ -13,6 +13,7 @@ from mockos.modules.voice.application.ports import (
     SpeechConfig,
     TranscriptSegment,
     TurnPlan,
+    TurnRecord,
 )
 from mockos.shared.clock import SessionClock
 from mockos.shared.types import AgentId, Phase, Pose, SessionId, UserId, new_id
@@ -57,6 +58,8 @@ class RecordingTurns:
     deferred: list[int] = field(default_factory=list)
     decide_calls: list[DecideCall] = field(default_factory=list)
     commits: list[RouteDecision] = field(default_factory=list)
+    latency: list[TurnRecord] = field(default_factory=list)
+    usage: list[tuple[int, int]] = field(default_factory=list)
     transcripts: list[TranscriptSegment] = field(default_factory=list)
 
     def decide_route(
@@ -99,6 +102,12 @@ class RecordingTurns:
 
     def last_agent_utterance(self, session_id: SessionId) -> tuple[AgentId, str] | None:
         return self.last_utterance
+
+    def record_turn_latency(self, session_id: SessionId, record: TurnRecord) -> None:
+        self.latency.append(record)
+
+    def add_usage(self, session_id: SessionId, llm_tokens: int, tts_chars: int) -> None:
+        self.usage.append((llm_tokens, tts_chars))
 
 
 class Passthrough(FrameProcessor):
