@@ -21,7 +21,9 @@ from mockos.shared.types import AgentId, EndReason, Phase, Pose, SubmissionKind
 
 
 class _Msg(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(
+        frozen=True, extra="forbid", json_schema_serialization_defaults_required=True
+    )
 
 
 NoticeLevel = Literal["info", "warning", "error"]

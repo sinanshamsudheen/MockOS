@@ -35,6 +35,7 @@
         }
       },
       "required": [
+        "type",
         "agent",
         "pose",
         "speaking",
@@ -79,6 +80,9 @@
           "type": "string"
         }
       },
+      "required": [
+        "type"
+      ],
       "title": "ClientReadyMessage",
       "type": "object"
     },
@@ -102,6 +106,7 @@
         }
       },
       "required": [
+        "type",
         "problem_id",
         "ts_ms"
       ],
@@ -157,6 +162,7 @@
         }
       },
       "required": [
+        "type",
         "submission_id",
         "kind",
         "passed",
@@ -184,6 +190,7 @@
         }
       },
       "required": [
+        "type",
         "focused"
       ],
       "title": "EditorFocusMessage",
@@ -208,6 +215,9 @@
           "type": "string"
         }
       },
+      "required": [
+        "type"
+      ],
       "title": "EndSessionMessage",
       "type": "object"
     },
@@ -244,6 +254,7 @@
         }
       },
       "required": [
+        "type",
         "confidence",
         "clarity",
         "technical_accuracy",
@@ -288,6 +299,7 @@
         }
       },
       "required": [
+        "type",
         "phase",
         "ends_at_ms",
         "ts_ms"
@@ -318,6 +330,9 @@
           "type": "string"
         }
       },
+      "required": [
+        "type"
+      ],
       "title": "RequestRepeatMessage",
       "type": "object"
     },
@@ -380,6 +395,7 @@
         }
       },
       "required": [
+        "type",
         "reason",
         "in_ms"
       ],
@@ -423,6 +439,7 @@
         }
       },
       "required": [
+        "type",
         "level",
         "code",
         "message"
@@ -456,6 +473,7 @@
         }
       },
       "required": [
+        "type",
         "agent",
         "text"
       ],
