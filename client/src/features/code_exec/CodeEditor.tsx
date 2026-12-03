@@ -6,7 +6,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { palette } from "@/lib/tokens";
 
 /** Monaco is ~MBs and touches `window`; load it only when the panel is shown. */
-const MonacoEditor = lazy(() => import("@monaco-editor/react"));
+const MonacoEditor = lazy(async () => {
+  await import("./monacoSetup");
+  return import("@monaco-editor/react");
+});
 
 export const MONACO_THEME = "mockos-dark";
 

@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
+import { securityHeaders } from "@/lib/csp";
 import { env } from "@/lib/env";
 
 /** Route prefixes that require a signed-in user (the (app) route group). */
@@ -47,6 +48,14 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     url.pathname = "/login";
     url.search = `?next=${encodeURIComponent(request.nextUrl.pathname)}`;
     return NextResponse.redirect(url);
+  }
+  // Production only: the Vite dev server needs eval/HMR websockets that the CSP forbids.
+  if (process.env.NODE_ENV === "production") {
+    const headers = securityHeaders({
+      supabaseUrl: env.NEXT_PUBLIC_SUPABASE_URL,
+      apiBaseUrl: env.NEXT_PUBLIC_API_BASE_URL,
+    });
+    for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
   }
   return response;
 }
